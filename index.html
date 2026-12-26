@@ -1,0 +1,1622 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MarssyDigitalShop — Katalog Aplikasi &amp; Produk Digital</title>
+
+  <!-- Inline PWA Manifest (Data URI) -->
+  <link rel="manifest" href='data:application/manifest+json,{"name":"MarssyDigitalNetShop","short_name":"MarssyDigitalNetShop","start_url":".","display":"standalone","background_color":"#F9FAFB","theme_color":"#F15E2B","icons":[{"src":"data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 rx=%2724%27 fill=%27%23F15E2B%27/%3E%3Cpath d=%27M32 38h36l-4 34H36L32 38zm10 0a8 8 0 0116 0%27 stroke=%27white%27 stroke-width=%276%27 fill=%27none%27 stroke-linecap=%27round%27/%3E%3C/svg%3E","sizes":"192x192","type":"image/svg+xml"}]}' />
+  <meta name="theme-color" content="#F15E2B" />
+
+  <!-- Google Fonts: Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['"Plus Jakarta Sans"', 'Inter', 'sans-serif'] },
+          colors: {
+            brand: {
+              DEFAULT: '#F15E2B',
+              hover: '#D94D1E',
+              soft: '#FFF1EB'
+            },
+            navy: '#0B1120'
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    /* Full-page override agar rapi saat disematkan di Blogger */
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #F9FAFB;
+      color: #111827;
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+    .glass-nav {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #F1F5F9; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+    /* Deal dark background subtle grid */
+    .deal-grid-bg {
+      background-color: #090D16;
+      background-image:
+        radial-gradient(circle at 85% 20%, rgba(241, 94, 43, 0.16), transparent 45%),
+        radial-gradient(circle at 15% 80%, rgba(59, 130, 246, 0.10), transparent 40%),
+        linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+    }
+  </style>
+</head>
+<body class="antialiased">
+  <div id="app"></div>
+  <div id="modal-root"></div>
+  <div id="toast-root" class="fixed top-5 right-5 z-[120] flex flex-col gap-2 pointer-events-none"></div>
+
+  <script type="module">
+    // =========================================================================
+    // KONFIGURASI APLIKASI (SAKLAR MODE GANDA)
+    // =========================================================================
+    const IS_PREVIEW = false; // Ubah menjadi false SAAT DEPLOY / PUBLISH agar terhubung murni ke Firebase tanpa data dummy
+
+    // PASTE FIREBASE CONFIG ANDA DI SINI
+    const firebaseConfig = {
+  apiKey: "AIzaSyDW8NQLwpO9Mg2x0aOFTy3mj1ZjMq4WDDM",
+  authDomain: "marssydigitalshop-f6030.firebaseapp.com",
+  projectId: "marssydigitalshop-f6030",
+  storageBucket: "marssydigitalshop-f6030.firebasestorage.app",
+  messagingSenderId: "506572870392",
+  appId: "1:506572870392:web:5d28476252c6eabe3aa10d"
+    };
+
+    // =========================================================================
+    // REGISTRASI SERVICE WORKER (BLOB DINAMIS - PWA 1 FILE)
+    // =========================================================================
+    if ('serviceWorker' in navigator && location.protocol === 'https:') {
+      try {
+        const swCode = `
+          self.addEventListener('install', (e) => self.skipWaiting());
+          self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+          self.addEventListener('fetch', (e) => e.respondWith(fetch(e.request).catch(() => caches.match(e.request))));
+        `;
+        const blob = new Blob([swCode], { type: 'text/javascript' });
+        navigator.serviceWorker.register(URL.createObjectURL(blob)).catch(() => {});
+      } catch (err) {}
+    }
+
+    // =========================================================================
+    // STATE APLIKASI & UTILITAS
+    // =========================================================================
+    let fb = null; // Menyimpan referensi Firebase saat IS_PREVIEW = false
+
+    const THEME_STYLES = {
+      ORANGE:  { grad: 'from-[#4A1C0A] via-[#7C2D12] to-[#C2410C]', badge: 'bg-orange-500 text-white' },
+      NAVY:    { grad: 'from-[#0B1120] via-[#1E293B] to-[#0F172A]', badge: 'bg-sky-500 text-white' },
+      EMERALD: { grad: 'from-[#022C22] via-[#065F46] to-[#047857]', badge: 'bg-emerald-500 text-white' },
+      INDIGO:  { grad: 'from-[#1E1B4B] via-[#312E81] to-[#4338CA]', badge: 'bg-indigo-500 text-white' },
+      SKY:     { grad: 'from-[#082F49] via-[#0C4A6E] to-[#0369A1]', badge: 'bg-sky-500 text-white' },
+      ROSE:    { grad: 'from-[#4C0519] via-[#881337] to-[#BE123C]', badge: 'bg-rose-500 text-white' },
+      VIOLET:  { grad: 'from-[#2E1065] via-[#4C1D95] to-[#6D28D9]', badge: 'bg-violet-500 text-white' }
+    };
+
+    const CAT_COLORS = [
+      'bg-orange-500', 'bg-emerald-500', 'bg-sky-500', 'bg-violet-600', 'bg-rose-500', 'bg-amber-500'
+    ];
+
+    const state = {
+      view: 'public', // 'public' | 'admin' | 'member'
+      adminTab: 'ringkasan', // ringkasan | produk | kategori | token | pesanan | custom | testimoni | pengguna | pengaturan
+      activeNav: 'produk',
+      search: '',
+      selectedCategory: 'SEMUA',
+      sortBy: 'newest',
+      loading: false,
+      cart: [],
+      cartOpen: false,
+      currentUser: null, // { role: 'admin'|'user', email?, username?, fullName?, ownedAppIds? }
+      apps: [],
+      categories: [],
+      tokens: [],
+      tokenClaims: [],
+      orders: [],
+      customRequests: [],
+      testimonials: [],
+      users: [],
+      settings: {
+        brandName: 'MarssyDigitalNetShop',
+        brandTagline: 'MarssyDigitalnetshop digital Pro.',
+        whatsappAdmin: '6282239116472',
+        logoUrl: '',
+        pillText: 'Katalog Realtime Firebase',
+        catalogTitle: 'New Arrivals — Katalog Produk Digital',
+        catalogSubtitle: 'Tersedia tombol Live Demo, Video Preview YouTube, dan Pembelian Instan',
+        dealDeadline: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().slice(0, 16),
+        footerCopy: '© 2026 MarssyDigitalShop. Seluruh hak cipta dilindungi.'
+      }
+    };
+
+    // Data Dummy HANYA dimuat jika IS_PREVIEW === true
+    function loadPreviewData() {
+      if (!IS_PREVIEW) return;
+      state.categories = [
+        { id: 'cat-1', name: 'SKILL', slug: 'skill', sortOrder: 1, icon: 'cpu', color: 'bg-orange-500' },
+        { id: 'cat-2', name: 'TEMPLATE WEB', slug: 'template-web', sortOrder: 2, icon: 'layout-template', color: 'bg-emerald-500' },
+        { id: 'cat-3', name: 'APP SEKOLAH', slug: 'app-sekolah', sortOrder: 3, icon: 'graduation-cap', color: 'bg-sky-500' },
+        { id: 'cat-4', name: 'BISNIS', slug: 'bisnis', sortOrder: 4, icon: 'store', color: 'bg-violet-600' },
+        { id: 'cat-5', name: 'UI KIT', slug: 'ui-kit', sortOrder: 5, icon: 'palette', color: 'bg-rose-500' }
+      ];
+      state.apps = [
+        {
+          id: 'PRD-001', title: 'SKILL APP OFFLINE', category: 'SKILL', badge: 'NEW',
+          monogram: 'APP', theme: 'ORANGE',
+          description: 'Panduan membangun aplikasi offline & desktop modern siap pakai tanpa hosting mahal.',
+          thumbnailUrl: '', price: 50000, originalPrice: 100000,
+          demoUrl: '', videoUrl: '', downloadUrl: 'https://example.com/download/prd-001',
+          isDeal: false, isActive: true, createdAt: '2026-12-23T10:00:00'
+        },
+        {
+          id: 'PRD-002', title: 'SKILL UI DESAIN', category: 'SKILL', badge: 'NEW',
+          monogram: 'UI', theme: 'NAVY',
+          description: 'Teknik merancang UI bersih, responsif, dan konversi tinggi dengan referensi modern.',
+          thumbnailUrl: '', price: 50000, originalPrice: 100000,
+          demoUrl: 'https://example.com/demo/ui', videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+          downloadUrl: 'https://example.com/download/prd-002',
+          isDeal: false, isActive: true, createdAt: '2026-12-23T09:00:00'
+        },
+        {
+          id: 'PRD-003', title: 'SKILL GEMINI SPREADSHEET', category: 'SKILL', badge: 'NEW',
+          monogram: 'GEM', theme: 'EMERALD',
+          description: 'Otomasi Gemini/Claude & AI untuk mempercepat pembuatan aplikasi web & laporan.',
+          thumbnailUrl: '', price: 25000, originalPrice: 50000,
+          demoUrl: 'https://example.com/demo/gem', videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+          downloadUrl: 'https://example.com/download/prd-003',
+          isDeal: true, isActive: true, createdAt: '2026-12-23T08:00:00'
+        },
+        {
+          id: 'PRD-004', title: 'SKILL PHP NATIVE', category: 'SKILL', badge: 'HOT',
+          monogram: 'PHP', theme: 'INDIGO',
+          description: 'Membangun aplikasi web profesional berbasis PHP Native & MySQL yang ringan dan cepat.',
+          thumbnailUrl: '', price: 55000, originalPrice: 150000,
+          demoUrl: 'https://example.com/demo/php', videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+          downloadUrl: 'https://example.com/download/prd-004',
+          isDeal: true, isActive: true, createdAt: '2026-12-22T12:00:00'
+        },
+        {
+          id: 'PRD-005', title: 'ABSENSI QR SEKOLAH', category: 'APP SEKOLAH', badge: 'HOT',
+          monogram: 'ABS', theme: 'SKY',
+          description: 'Presensi siswa berbasis scan QR real-time Firebase dengan rekap harian & kirim notifikasi.',
+          thumbnailUrl: '', price: 95000, originalPrice: 199000,
+          demoUrl: 'https://example.com/demo/abs', videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+          downloadUrl: 'https://example.com/download/prd-005',
+          isDeal: true, isActive: true, createdAt: '2026-12-22T10:00:00'
+        },
+        {
+          id: 'PRD-006', title: 'E-KASIR UMKM PRO', category: 'BISNIS', badge: 'BEST',
+          monogram: 'KAS', theme: 'ORANGE',
+          description: 'Kasir online ringan untuk toko & kafe lengkap cetak struk thermal, stok, dan laporan laba.',
+          thumbnailUrl: '', price: 120000, originalPrice: 250000,
+          demoUrl: 'https://example.com/demo/kas', videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+          downloadUrl: 'https://example.com/download/prd-006',
+          isDeal: true, isActive: true, createdAt: '2026-12-21T10:00:00'
+        },
+        {
+          id: 'PRD-007', title: 'TEMPLATE KATALOG FIREBASE', category: 'TEMPLATE WEB', badge: 'NEW',
+          monogram: 'KAT', theme: 'EMERALD',
+          description: 'Landing page toko produk digital full-page Blogger terhubung langsung ke Firestore.',
+          thumbnailUrl: '', price: 75000, originalPrice: 150000,
+          demoUrl: 'https://example.com/demo/kat', videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+          downloadUrl: 'https://example.com/download/prd-007',
+          isDeal: false, isActive: true, createdAt: '2026-12-20T10:00:00'
+        },
+        {
+          id: 'PRD-008', title: 'UI KIT DASHBOARD SAAS', category: 'UI KIT', badge: 'NEW',
+          monogram: 'UI', theme: 'ROSE',
+          description: 'Koleksi 60+ blok UI Tailwind modern untuk mempercepat desain panel admin & SaaS.',
+          thumbnailUrl: '', price: 49000, originalPrice: 120000,
+          demoUrl: 'https://example.com/demo/uikit', videoUrl: '',
+          downloadUrl: 'https://example.com/download/prd-008',
+          isDeal: false, isActive: true, createdAt: '2026-12-19T10:00:00'
+        }
+      ];
+      state.tokens = [
+        { code: 'NNS-DEMO-2026', appId: 'PRD-003', usedCount: 1, maxUses: 50, isActive: true, lastClaimedAt: '2026-12-24 00:03' },
+        { code: 'NNS-OFFLINE-01', appId: 'PRD-001', usedCount: 0, maxUses: 10, isActive: true, lastClaimedAt: '-' },
+        { code: 'NNS-PHP-PRO', appId: 'PRD-004', usedCount: 0, maxUses: 10, isActive: true, lastClaimedAt: '-' },
+        { code: 'NNS-QR-SEKOLAH', appId: 'PRD-005', usedCount: 0, maxUses: 15, isActive: true, lastClaimedAt: '-' }
+      ];
+      state.tokenClaims = [
+        { id: 'CLM-1', time: '2026-12-24 00:03', tokenCode: 'NNS-DEMO-2026', appTitle: 'SKILL GEMINI SPREADSHEET', claimerName: 'Peserta Demo', claimerUsername: 'peserta', contact: 'peserta@demo.local' }
+      ];
+      state.orders = [
+        { id: 'ORD-DEMO-001', date: '2026-12-24 00:03', customerName: 'Dewi Lestari', whatsapp: '081234567890', items: [{ appId: 'PRD-003', title: 'SKILL GEMINI SPREADSHEET', price: 25000 }, { appId: 'PRD-002', title: 'SKILL UI DESAIN', price: 50000 }], note: 'Mohon kirim kode token aktivasi ke WA ini.', totalAmount: 75000, status: 'Selesai' }
+      ];
+      state.customRequests = [
+        { id: 'REQ-001', date: '2026-12-23 14:20', name: 'Andi Saputra', whatsapp: '081298765432', appTitle: 'Aplikasi Kasir Laundry', appType: 'Firebase + Blogger', budget: 'Rp 100.000 – Rp 300.000', notes: 'Butuh pencatatan order masuk, status selesai, dan cetak nota.', status: 'Baru' }
+      ];
+      state.testimonials = [
+        { id: 'TST-1', authorName: 'Rizky Pratama', role: 'Pengelola Toko Online', appTitle: 'TEMPLATE KATALOG FIREBASE', rating: 5, comment: 'Desainnya bersih banget dan cepat dibuka di HP. Update produk di Firebase langsung tampil detik itu juga.' },
+        { id: 'TST-2', authorName: 'Siti Aminah', role: 'Guru SMK Negeri 2', appTitle: 'ABSENSI QR SEKOLAH', rating: 5, comment: 'Sangat membantu rekap kehadiran siswa tanpa sewa hosting mahal. Panduan deploynya jelas dari nol.' },
+        { id: 'TST-3', authorName: 'Hendra Wijaya', role: 'Freelance Developer', appTitle: 'SKILL GEMINI SPREADSHEET', rating: 5, comment: 'Materinya langsung praktik. Dalam seminggu sudah jadi dua proyek web app untuk klien UMKM.' }
+      ];
+      state.users = [
+        { id: 'peserta', username: 'peserta', passwordHash: '', plainDemoPass: '123456', fullName: 'Peserta Demo', whatsapp: '081234567890', ownedAppIds: ['PRD-003'] }
+      ];
+    }
+
+    // Format Rupiah & utilitas aman
+    const formatRp = (num) => 'Rp ' + Number(num || 0).toLocaleString('id-ID');
+    const calcDiscount = (price, orig) => (!orig || orig <= price) ? 0 : Math.round(((orig - price) / orig) * 100);
+    const esc = (str) => String(str ?? '').replace(/[&<>"']/g, s => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[s]));
+    const nowStr = () => new Date().toISOString().slice(0, 16).replace('T', ' ');
+
+    async function hashPassword(text) {
+      if (!window.crypto || !crypto.subtle) return text;
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function getYouTubeEmbed(url) {
+      if (!url) return '';
+      const m = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([\w-]{11})/);
+      return m ? `https://www.youtube.com/embed/${m[1]}?autoplay=1` : '';
+    }
+
+    function showToast(msg, type = 'success') {
+      const root = document.getElementById('toast-root');
+      const el = document.createElement('div');
+      const bg = type === 'error' ? 'bg-red-600' : type === 'info' ? 'bg-slate-800' : 'bg-emerald-600';
+      el.className = `${bg} text-white px-4 py-3 rounded-xl shadow-lg text-sm font-medium pointer-events-auto flex items-center gap-2 transition-all duration-300`;
+      el.innerHTML = `<span>${esc(msg)}</span>`;
+      root.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3200);
+    }
+
+    function copyText(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(`Disalin: ${text}`);
+      } catch (e) {
+        showToast('Gagal menyalin teks', 'error');
+      }
+      ta.remove();
+    }
+
+    function exportCSV(filename, headers, rows) {
+      const csv = [headers.join(','), ...rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      showToast(`Mengunduh ${filename}`);
+    }
+
+    function waLink(phone, msg) {
+      const clean = String(phone || state.settings.whatsappAdmin).replace(/[^0-9]/g, '').replace(/^0/, '62');
+      return `https://wa.me/${clean}?text=${encodeURIComponent(msg)}`;
+    }
+
+    // =========================================================================
+    // KONEKSI FIREBASE PRODUKSI (HANYA SAAT IS_PREVIEW === false)
+    // =========================================================================
+    async function initFirebase() {
+      if (IS_PREVIEW) return;
+      state.loading = true;
+      render();
+      try {
+        const [appMod, authMod, fsMod] = await Promise.all([
+          import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js'),
+          import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js'),
+          import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js')
+        ]);
+        const app = appMod.initializeApp(firebaseConfig);
+        const auth = authMod.getAuth(app);
+        const db = fsMod.getFirestore(app);
+        fb = { app, auth, db, authMod, fsMod };
+
+        await fetchPublicFirestore();
+        authMod.onAuthStateChanged(auth, async (user) => {
+          if (user) {
+            state.currentUser = { role: 'admin', email: user.email, fullName: 'Administrator Utama' };
+            await fetchAdminFirestore();
+            render();
+          }
+        });
+      } catch (err) {
+        console.error('Firebase init error:', err);
+        showToast('Gagal terhubung ke Firebase. Periksa firebaseConfig Anda.', 'error');
+      } finally {
+        state.loading = false;
+        render();
+      }
+    }
+
+    async function fetchPublicFirestore() {
+      if (!fb) return;
+      const { db, fsMod: { collection, getDocs, doc, getDoc } } = fb;
+      const [appsSnap, catsSnap, testSnap, setSnap] = await Promise.all([
+        getDocs(collection(db, 'apps')),
+        getDocs(collection(db, 'categories')),
+        getDocs(collection(db, 'testimonials')),
+        getDoc(doc(db, 'settings', 'general'))
+      ]);
+      state.apps = appsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+      state.categories = catsSnap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
+      state.testimonials = testSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+      if (setSnap.exists()) state.settings = { ...state.settings, ...setSnap.data() };
+    }
+
+    async function fetchAdminFirestore() {
+      if (!fb || state.currentUser?.role !== 'admin') return;
+      const { db, fsMod: { collection, getDocs } } = fb;
+      const [tokSnap, clmSnap, ordSnap, reqSnap, usrSnap] = await Promise.all([
+        getDocs(collection(db, 'tokens')),
+        getDocs(collection(db, 'tokenClaims')),
+        getDocs(collection(db, 'orders')),
+        getDocs(collection(db, 'customRequests')),
+        getDocs(collection(db, 'users'))
+      ]);
+      state.tokens = tokSnap.docs.map(d => ({ code: d.id, ...d.data() }));
+      state.tokenClaims = clmSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+      state.orders = ordSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+      state.customRequests = reqSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+      state.users = usrSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    }
+
+    // =========================================================================
+    // KOMPONEN RENDERING LANDING PAGE PUBLIK
+    // =========================================================================
+    function renderPreviewBanner() {
+      if (!IS_PREVIEW) return '';
+      return `
+        <div class="bg-amber-50 border-b border-amber-200 text-amber-900 text-xs px-4 py-2 text-center">
+          <span class="font-bold">MODE PREVIEW AKTIF (In-Memory)</span> —
+          Member Demo: <code class="bg-amber-100 px-1.5 py-0.5 rounded font-bold">peserta</code> / <code class="bg-amber-100 px-1.5 py-0.5 rounded font-bold">123456</code> •
+          Admin Demo: <code class="bg-amber-100 px-1.5 py-0.5 rounded font-bold">admin@demo.local</code> / <code class="bg-amber-100 px-1.5 py-0.5 rounded font-bold">admin123</code> •
+          Token Demo: <code class="bg-amber-100 px-1.5 py-0.5 rounded font-bold">NNS-DEMO-2026</code>
+        </div>`;
+    }
+
+    function renderTopNavbar() {
+      const s = state.settings;
+      const navItems = [
+        { id: 'produk', label: 'Produk Baru', href: '#katalog' },
+        { id: 'kategori', label: 'Kategori', href: '#kategori' },
+        { id: 'deal', label: 'Deal of the Day', href: '#deal' },
+        { id: 'custom', label: 'Pesan Aplikasi Custom', href: '#custom' },
+        { id: 'testimoni', label: 'Testimoni', href: '#testimoni' }
+      ];
+      return `
+        <header class="sticky top-0 z-40 glass-nav border-b border-gray-200/80">
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 md:h-20 flex items-center justify-between gap-4">
+            <a href="#katalog" class="flex items-center gap-3 shrink-0">
+              ${s.logoUrl
+                ? `<img src="${esc(s.logoUrl)}" alt="Logo" class="w-10 h-10 rounded-xl object-cover shadow-sm" />`
+                : `<div class="w-10 h-10 rounded-xl bg-[#F15E2B] text-white flex items-center justify-center shadow-sm shadow-orange-500/30"><i data-lucide="shopping-bag" class="w-5 h-5"></i></div>`}
+              <div>
+                <div class="text-base md:text-lg font-extrabold text-gray-900 leading-tight tracking-tight">${esc(s.brandName)}</div>
+                <div class="text-[11px] text-gray-500 leading-tight hidden sm:block">${esc(s.brandTagline)}</div>
+              </div>
+            </a>
+
+            <nav class="hidden lg:flex items-center gap-1 bg-white border border-gray-200/90 rounded-full p-1.5 shadow-sm">
+              ${navItems.map(n => `
+                <a href="${n.href}" data-nav="${n.id}" class="px-4 py-1.5 rounded-full text-[13px] font-semibold transition ${state.activeNav === n.id ? 'bg-orange-50 text-[#F15E2B]' : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'}">
+                  ${n.label}
+                </a>`).join('')}
+            </nav>
+
+            <div class="flex items-center gap-2 shrink-0">
+              <button onclick="window.appActions.openCart()" class="relative w-10 h-10 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 flex items-center justify-center text-gray-700 transition" title="Keranjang">
+                <i data-lucide="shopping-cart" class="w-[18px] h-[18px]"></i>
+                ${state.cart.length ? `<span class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-[#F15E2B] text-white text-[10px] font-bold flex items-center justify-center">${state.cart.length}</span>` : ''}
+              </button>
+              <button onclick="window.appActions.openAccountOrLogin()" class="w-10 h-10 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 flex items-center justify-center text-gray-700 transition" title="${state.currentUser ? 'Buka Panel' : 'Login Admin / Member'}">
+                <i data-lucide="${state.currentUser ? 'layout-dashboard' : 'lock'}" class="w-[18px] h-[18px]"></i>
+              </button>
+              <button onclick="window.appActions.openClaimModal()" class="inline-flex items-center gap-2 px-4 md:px-5 py-2.5 rounded-full bg-[#F15E2B] hover:bg-[#D94D1E] text-white text-xs md:text-[13px] font-bold shadow-sm shadow-orange-500/25 transition">
+                <i data-lucide="key-round" class="w-4 h-4"></i>
+                <span>KLAIM TOKEN</span>
+              </button>
+            </div>
+          </div>
+        </header>`;
+    }
+
+    function renderProductCard(app) {
+      const style = THEME_STYLES[app.theme] || THEME_STYLES.ORANGE;
+      const disc = calcDiscount(app.price, app.originalPrice);
+      const badgeColor = app.badge === 'HOT' ? 'bg-gray-900 text-white' : app.badge === 'BEST' ? 'bg-gray-900 text-white' : 'bg-gray-900 text-white';
+      return `
+        <article class="group bg-white rounded-2xl border border-gray-200/90 shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-300 p-4 flex flex-col">
+          <div class="relative aspect-[16/10] rounded-xl overflow-hidden bg-gradient-to-br ${style.grad} mb-3.5">
+            ${app.thumbnailUrl
+              ? `<img src="${esc(app.thumbnailUrl)}" alt="${esc(app.title)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" onerror="this.style.display='none'" />`
+              : `<div class="w-full h-full flex flex-col items-center justify-center text-white p-3 relative">
+                   <div class="w-16 h-16 rounded-full border-2 border-white/25 flex items-center justify-center text-xl font-extrabold tracking-tight bg-white/10 backdrop-blur-sm group-hover:scale-105 transition-transform">${esc(app.monogram || app.title.slice(0,3).toUpperCase())}</div>
+                   <div class="mt-2.5 px-3 py-1 rounded-full bg-black/50 text-[10px] font-bold tracking-wide uppercase max-w-[90%] truncate">${esc(app.title)}</div>
+                   <div class="mt-1.5 px-2.5 py-0.5 rounded-full text-[8px] font-bold uppercase tracking-wider ${style.badge}">${esc(app.category)}</div>
+                 </div>`}
+            ${app.badge ? `<span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${badgeColor}">${esc(app.badge)}</span>` : ''}
+            ${app.videoUrl ? `<button onclick="window.appActions.openVideo('${esc(app.id)}')" class="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white text-gray-900 shadow flex items-center justify-center hover:scale-110 transition" title="Lihat Video"><i data-lucide="play" class="w-3.5 h-3.5 fill-current ml-0.5"></i></button>` : ''}
+            ${disc > 0 ? `<span class="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-md bg-[#F15E2B] text-white text-[10px] font-bold">-${disc}%</span>` : ''}
+          </div>
+
+          <div class="mb-1.5">
+            <span class="inline-block px-2.5 py-0.5 rounded-full bg-orange-50 text-[#F15E2B] text-[10px] font-bold uppercase tracking-wider">${esc(app.category)}</span>
+          </div>
+
+          <h3 class="text-sm font-extrabold text-gray-900 uppercase tracking-tight mb-1">${esc(app.title)}</h3>
+          <p class="text-xs text-gray-500 leading-relaxed line-clamp-2 mb-4 flex-1">${esc(app.description)}</p>
+
+          <div class="flex items-center justify-between gap-2 pt-2 border-t border-gray-100 mb-3">
+            <div>
+              <span class="text-base font-extrabold text-gray-900 tabular-nums">${formatRp(app.price)}</span>
+              ${app.originalPrice > app.price ? `<span class="ml-1.5 text-xs text-gray-400 line-through tabular-nums">${formatRp(app.originalPrice)}</span>` : ''}
+            </div>
+            <button onclick="window.appActions.addToCart('${esc(app.id)}')" class="w-10 h-10 rounded-xl bg-[#F15E2B] hover:bg-[#D94D1E] text-white flex items-center justify-center shadow-sm shadow-orange-500/20 transition shrink-0" title="Tambah ke Keranjang">
+              <i data-lucide="shopping-cart" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            ${app.demoUrl
+              ? `<a href="${esc(app.demoUrl)}" target="_blank" rel="noopener" class="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-orange-50 hover:bg-orange-100 text-[#EA580C] text-xs font-semibold transition"><i data-lucide="monitor" class="w-3.5 h-3.5"></i>Live Demo</a>`
+              : `<span class="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-gray-100 text-gray-400 text-xs font-semibold cursor-not-allowed"><i data-lucide="monitor" class="w-3.5 h-3.5"></i>No Demo</span>`}
+            ${app.videoUrl
+              ? `<button onclick="window.appActions.openVideo('${esc(app.id)}')" class="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 text-xs font-semibold transition"><i data-lucide="youtube" class="w-3.5 h-3.5 text-red-600"></i>Video</button>`
+              : `<button onclick="window.appActions.buyNow('${esc(app.id)}')" class="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-[#F15E2B] hover:bg-[#D94D1E] text-white text-xs font-semibold transition">Beli Sekarang</button>`}
+          </div>
+        </article>`;
+    }
+
+    function getFilteredApps() {
+      let list = state.apps.filter(a => a.isActive !== false);
+      if (state.selectedCategory !== 'SEMUA') list = list.filter(a => a.category === state.selectedCategory);
+      if (state.search.trim()) {
+        const q = state.search.toLowerCase();
+        list = list.filter(a => (a.title + ' ' + a.description + ' ' + a.category).toLowerCase().includes(q));
+      }
+      if (state.sortBy === 'price_asc') list.sort((a, b) => a.price - b.price);
+      else if (state.sortBy === 'price_desc') list.sort((a, b) => b.price - a.price);
+      else if (state.sortBy === 'discount') list.sort((a, b) => calcDiscount(b.price, b.originalPrice) - calcDiscount(a.price, a.originalPrice));
+      else list.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+      return list;
+    }
+
+    function renderCatalogGridOnly() {
+      const el = document.getElementById('catalog-grid-wrap');
+      if (!el) return;
+      const list = getFilteredApps();
+      if (state.loading) {
+        el.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">${Array(4).fill(`<div class="bg-white rounded-2xl border border-gray-200 p-4 animate-pulse"><div class="aspect-[16/10] bg-gray-200 rounded-xl mb-3"></div><div class="h-4 bg-gray-200 rounded w-1/3 mb-2"></div><div class="h-4 bg-gray-200 rounded w-3/4 mb-2"></div><div class="h-3 bg-gray-100 rounded w-full mb-4"></div><div class="h-10 bg-gray-200 rounded-xl"></div></div>`).join('')}</div>`;
+        return;
+      }
+      if (!list.length) {
+        el.innerHTML = `<div class="bg-white rounded-2xl border border-dashed border-gray-300 p-12 text-center"><i data-lucide="package-open" class="w-10 h-10 text-gray-300 mx-auto mb-3"></i><div class="text-sm font-bold text-gray-700">Belum ada produk yang cocok</div><p class="text-xs text-gray-400 mt-1">Coba ubah kata kunci pencarian atau pilih kategori lain.</p></div>`;
+        lucide.createIcons();
+        return;
+      }
+      el.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">${list.map(renderProductCard).join('')}</div>`;
+      lucide.createIcons();
+    }
+
+    function renderCatalogSection() {
+      const activeApps = state.apps.filter(a => a.isActive !== false);
+      const maxDisc = activeApps.reduce((m, a) => Math.max(m, calcDiscount(a.price, a.originalPrice)), 0);
+      return `
+        <section id="katalog" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-12">
+          <div class="flex flex-wrap items-center gap-2 mb-3">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 text-[#F15E2B] text-[11px] font-bold uppercase tracking-wider">
+              <span class="w-1.5 h-1.5 rounded-full bg-[#F15E2B]"></span>${esc(state.settings.pillText)}
+            </span>
+            <span class="inline-flex items-center px-3 py-1 rounded-full bg-white border border-gray-200 text-gray-600 text-[11px] font-semibold">
+              ${activeApps.length} Produk Aktif${maxDisc ? ` • Diskon s.d. ${maxDisc}%` : ''}
+            </span>
+          </div>
+
+          <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-6 border-b border-gray-200">
+            <div>
+              <h1 class="text-2xl md:text-3xl font-extrabold text-gray-900 tracking-tight">${esc(state.settings.catalogTitle)}</h1>
+              <p class="text-sm text-gray-500 mt-1">${esc(state.settings.catalogSubtitle)}</p>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2.5 w-full lg:w-auto">
+              <div class="relative flex-1 sm:w-64">
+                <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                <input id="catalog-search" type="text" value="${esc(state.search)}" placeholder="Cari aplikasi / template..." class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-[#F15E2B]" />
+              </div>
+              <select id="catalog-cat-select" class="px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-sm font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-orange-500/30">
+                <option value="SEMUA" ${state.selectedCategory === 'SEMUA' ? 'selected' : ''}>SEMUA KATEGORI</option>
+                ${state.categories.map(c => `<option value="${esc(c.name)}" ${state.selectedCategory === c.name ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
+              </select>
+              <select id="catalog-sort" class="px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-sm font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-orange-500/30">
+                <option value="newest" ${state.sortBy === 'newest' ? 'selected' : ''}>Terbaru</option>
+                <option value="price_asc" ${state.sortBy === 'price_asc' ? 'selected' : ''}>Harga Terendah</option>
+                <option value="price_desc" ${state.sortBy === 'price_desc' ? 'selected' : ''}>Harga Tertinggi</option>
+                <option value="discount" ${state.sortBy === 'discount' ? 'selected' : ''}>Diskon Terbesar</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2 py-5">
+            <button onclick="window.appActions.setCategory('SEMUA')" class="px-4 py-1.5 rounded-full text-xs font-bold transition ${state.selectedCategory === 'SEMUA' ? 'bg-gray-900 text-white' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'}">Semua</button>
+            ${state.categories.map(c => `
+              <button onclick="window.appActions.setCategory('${esc(c.name)}')" class="px-4 py-1.5 rounded-full text-xs font-bold uppercase transition ${state.selectedCategory === c.name ? 'bg-gray-900 text-white' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'}">${esc(c.name)}</button>
+            `).join('')}
+          </div>
+
+          <div id="catalog-grid-wrap"></div>
+        </section>`;
+    }
+
+    function renderTrustHighlightsSection() {
+      const items = [
+        { icon: 'zap', bg: 'bg-orange-50 text-[#F15E2B]', title: 'Akses Instan', desc: 'Buka file lewat klaim token' },
+        { icon: 'shield-check', bg: 'bg-emerald-50 text-emerald-600', title: 'Database Aman', desc: 'Firestore Rules & Audit Log' },
+        { icon: 'smartphone', bg: 'bg-sky-50 text-sky-600', title: '100% Responsif', desc: 'Nyaman di HP & Desktop' },
+        { icon: 'message-circle', bg: 'bg-amber-50 text-amber-600', title: 'Support WA Cepat', desc: 'Bantuan instalasi & revisi' }
+      ];
+      return `
+        <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-12">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            ${items.map(it => `
+              <div class="bg-white rounded-2xl border border-gray-200/80 p-4 flex items-center gap-3.5 shadow-sm">
+                <div class="w-11 h-11 rounded-xl ${it.bg} flex items-center justify-center shrink-0"><i data-lucide="${it.icon}" class="w-5 h-5"></i></div>
+                <div>
+                  <div class="text-sm font-bold text-gray-900">${it.title}</div>
+                  <div class="text-xs text-gray-500">${it.desc}</div>
+                </div>
+              </div>`).join('')}
+          </div>
+        </section>`;
+    }
+
+    function renderCategoriesSection() {
+      const countByCat = (name) => name === 'SEMUA' ? state.apps.filter(a => a.isActive !== false).length : state.apps.filter(a => a.isActive !== false && a.category === name).length;
+      return `
+        <section id="kategori" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
+            <div>
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 text-[#F15E2B] text-[10px] font-bold uppercase tracking-wider mb-2"><i data-lucide="layout-grid" class="w-3 h-3"></i>Jelajahi Kategori</span>
+              <h2 class="text-2xl font-extrabold text-gray-900 tracking-tight">Pilih Solusi Sesuai Kebutuhan</h2>
+              <p class="text-sm text-gray-500 mt-1">Klik kartu kategori untuk menyaring daftar aplikasi secara instan.</p>
+            </div>
+            <span class="px-3 py-1.5 rounded-full bg-white border border-gray-200 text-xs font-semibold text-gray-600 self-start">${countByCat('SEMUA')} Aplikasi Aktif</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <button onclick="window.appActions.pickCategoryAndScroll('SEMUA')" class="text-left bg-white rounded-2xl border border-gray-200 hover:border-[#F15E2B] hover:shadow-md p-4 flex items-center gap-3.5 transition">
+              <div class="w-11 h-11 rounded-xl bg-orange-500 text-white flex items-center justify-center shrink-0"><i data-lucide="sparkles" class="w-5 h-5"></i></div>
+              <div>
+                <div class="text-sm font-bold text-gray-900">Semua Produk</div>
+                <div class="text-xs text-gray-500">${countByCat('SEMUA')} item</div>
+              </div>
+            </button>
+            ${state.categories.map((c, idx) => `
+              <button onclick="window.appActions.pickCategoryAndScroll('${esc(c.name)}')" class="text-left bg-white rounded-2xl border border-gray-200 hover:border-[#F15E2B] hover:shadow-md p-4 flex items-center gap-3.5 transition">
+                <div class="w-11 h-11 rounded-xl ${esc(c.color || CAT_COLORS[idx % CAT_COLORS.length])} text-white flex items-center justify-center shrink-0"><i data-lucide="${esc(c.icon || 'tag')}" class="w-5 h-5"></i></div>
+                <div>
+                  <div class="text-sm font-bold text-gray-900 uppercase">${esc(c.name)}</div>
+                  <div class="text-xs text-gray-500">${countByCat(c.name)} item</div>
+                </div>
+              </button>`).join('')}
+          </div>
+        </section>`;
+    }
+
+    function renderDealsDarkSection() {
+      const deals = state.apps.filter(a => a.isActive !== false && a.isDeal);
+      if (!deals.length) return '';
+      return `
+        <section id="deal" class="deal-grid-bg py-14 my-4">
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
+              <div>
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F15E2B] text-white text-[10px] font-bold uppercase tracking-wider mb-3"><i data-lucide="flame" class="w-3 h-3"></i>Deal of the Day</span>
+                <h2 class="text-2xl md:text-3xl font-extrabold text-white tracking-tight">Promo Spesial Hari Ini</h2>
+                <p class="text-sm text-gray-400 mt-1 max-w-xl">Dapatkan aplikasi siap pakai &amp; modul skill unggulan dengan potongan harga terbaik sebelum hitung mundur berakhir.</p>
+              </div>
+              <div class="flex items-center gap-2 text-white" id="deal-timer">
+                ${['cd-d:HARI','cd-h:JAM','cd-m:MENIT','cd-s:DETIK'].map((p, i) => {
+                  const [id, lbl] = p.split(':');
+                  const last = i === 3;
+                  return `<div class="w-16 h-16 rounded-xl ${last ? 'bg-[#F15E2B]/20 border border-[#F15E2B]/60' : 'bg-white/5 border border-white/10'} flex flex-col items-center justify-center"><span id="${id}" class="text-xl font-extrabold tabular-nums ${last ? 'text-[#F59E0B]' : 'text-white'}">00</span><span class="text-[9px] text-gray-400 font-semibold tracking-wider">${lbl}</span></div>${i < 3 ? '<span class="text-gray-500 font-bold">:</span>' : ''}`;
+                }).join('')}
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              ${deals.slice(0, 4).map(renderProductCard).join('')}
+            </div>
+          </div>
+        </section>`;
+    }
+
+    function renderCustomRequestView() {
+      return `
+        <section id="custom" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            <div class="lg:col-span-5">
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 text-[#F15E2B] text-[10px] font-bold uppercase tracking-wider mb-3"><i data-lucide="sparkles" class="w-3 h-3"></i>Layanan Pengembangan</span>
+              <h2 class="text-2xl md:text-3xl font-extrabold text-gray-900 tracking-tight leading-tight">Butuh Aplikasi Custom Sesuai Alur Kerja Anda?</h2>
+              <p class="text-sm text-gray-500 mt-3 leading-relaxed">Kami bangun aplikasi berbasis Firebase + Blogger, PHP/MySQL, dashboard bisnis, hingga otomasi Google Sheets yang dirancang khusus untuk tim Anda.</p>
+              <div class="space-y-3 mt-6">
+                ${[
+                  ['01', 'bg-gray-900', 'Kirim Kebutuhan Singkat', 'Isi formulir di samping, data otomatis tersimpan di Firestore.'],
+                  ['02', 'bg-[#F15E2B]', 'Diskusi & Preview Interaktif', 'Kami kirim estimasi biaya, waktu, dan demo bertahap lewat WA.'],
+                  ['03', 'bg-emerald-600', 'Serah Terima Full Source Code', 'Lengkap dengan panduan deploy & dukungan perbaikan bug.']
+                ].map(([no, bg, t, d]) => `
+                  <div class="bg-white rounded-2xl border border-gray-200 p-4 flex items-start gap-3.5 shadow-sm">
+                    <span class="w-9 h-9 rounded-xl ${bg} text-white text-xs font-extrabold flex items-center justify-center shrink-0">${no}</span>
+                    <div><div class="text-sm font-bold text-gray-900">${t}</div><div class="text-xs text-gray-500 mt-0.5">${d}</div></div>
+                  </div>`).join('')}
+              </div>
+            </div>
+
+            <div class="lg:col-span-7 bg-white rounded-2xl border border-gray-200 shadow-sm p-6 md:p-7">
+              <h3 class="text-lg font-extrabold text-gray-900">Formulir Pesan Aplikasi Custom</h3>
+              <p class="text-xs text-gray-500 mt-0.5 mb-5">Ceritakan ide Anda — respon estimasi cepat melalui WhatsApp Admin.</p>
+              <form id="custom-req-form" class="space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div><label class="block text-xs font-bold text-gray-700 mb-1.5">Nama Lengkap *</label><input name="name" required placeholder="Contoh: Budi Santoso" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:ring-2 focus:ring-orange-500/30 focus:outline-none" /></div>
+                  <div><label class="block text-xs font-bold text-gray-700 mb-1.5">Nomor WhatsApp *</label><input name="whatsapp" required placeholder="0812xxxxxxxx" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:ring-2 focus:ring-orange-500/30 focus:outline-none" /></div>
+                </div>
+                <div><label class="block text-xs font-bold text-gray-700 mb-1.5">Judul / Nama Aplikasi *</label><input name="appTitle" required placeholder="Contoh: Aplikasi Absensi & Rekap Gaji Karyawan" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:ring-2 focus:ring-orange-500/30 focus:outline-none" /></div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div><label class="block text-xs font-bold text-gray-700 mb-1.5">Platform / Teknologi</label><select name="appType" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm bg-white"><option>Firebase + Blogger</option><option>PHP Native + MySQL</option><option>Spreadsheet + AI</option><option>Desktop / Offline</option></select></div>
+                  <div><label class="block text-xs font-bold text-gray-700 mb-1.5">Estimasi Budget</label><select name="budget" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm bg-white"><option>Rp 100.000 – Rp 300.000</option><option>Rp 300.000 – Rp 750.000</option><option>Rp 750.000 – Rp 1.500.000</option><option>&gt; Rp 1.500.000</option></select></div>
+                </div>
+                <div><label class="block text-xs font-bold text-gray-700 mb-1.5">Deskripsi Singkat Fitur *</label><textarea name="notes" rows="3" required placeholder="Jelaskan alur kerja, jumlah role pengguna, laporan yang dibutuhkan..." class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:ring-2 focus:ring-orange-500/30 focus:outline-none"></textarea></div>
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                  <span class="text-[11px] text-gray-400 flex items-center gap-1.5"><i data-lucide="lock" class="w-3.5 h-3.5"></i>Tersimpan aman di koleksi <code>customRequests</code></span>
+                  <button type="submit" class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#F15E2B] hover:bg-[#D94D1E] text-white text-sm font-bold shadow-sm transition"><i data-lucide="send" class="w-4 h-4"></i>Kirim Request Custom</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </section>`;
+    }
+
+    function renderTestimonialsView() {
+      const avg = state.testimonials.length ? (state.testimonials.reduce((s, t) => s + Number(t.rating || 5), 0) / state.testimonials.length).toFixed(1) : '0.0';
+      return `
+        <section id="testimoni" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-7">
+            <div>
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 text-[#F15E2B] text-[10px] font-bold uppercase tracking-wider mb-2"><i data-lucide="star" class="w-3 h-3"></i>Ulasan Pengguna</span>
+              <h2 class="text-2xl font-extrabold text-gray-900 tracking-tight">Apa Kata Pengguna Kami?</h2>
+              <p class="text-sm text-gray-500 mt-1">Pengalaman nyata pembeli template, modul skill, dan aplikasi custom.</p>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <span class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold"><i data-lucide="star" class="w-3.5 h-3.5 fill-amber-400 text-amber-400"></i>${avg} / 5.0 (${state.testimonials.length} ulasan)</span>
+              <button onclick="window.appActions.openTestiModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-gray-200 hover:bg-gray-50 text-gray-800 text-xs font-bold transition"><i data-lucide="message-square-plus" class="w-3.5 h-3.5"></i>Tulis Testimoni</button>
+            </div>
+          </div>
+          ${state.testimonials.length
+            ? `<div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                ${state.testimonials.map(t => `
+                  <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 flex flex-col justify-between">
+                    <div>
+                      <div class="flex items-center justify-between gap-2 mb-3">
+                        <div class="flex text-amber-400">${'★'.repeat(Number(t.rating || 5))}</div>
+                        <span class="px-2 py-0.5 rounded-full bg-orange-50 text-[#F15E2B] text-[9px] font-bold uppercase truncate max-w-[140px]">${esc(t.appTitle)}</span>
+                      </div>
+                      <p class="text-sm text-gray-600 leading-relaxed mb-5">"${esc(t.comment)}"</p>
+                    </div>
+                    <div class="flex items-center gap-3 pt-3 border-t border-gray-100">
+                      <div class="w-9 h-9 rounded-full bg-gray-900 text-white text-xs font-extrabold flex items-center justify-center shrink-0">${esc((t.authorName || 'U').slice(0,1).toUpperCase())}</div>
+                      <div><div class="text-xs font-bold text-gray-900">${esc(t.authorName)}</div><div class="text-[11px] text-gray-400">${esc(t.role || 'Pembeli Terverifikasi')}</div></div>
+                    </div>
+                  </div>`).join('')}
+              </div>`
+            : `<div class="bg-white rounded-2xl border border-dashed border-gray-300 p-10 text-center text-sm text-gray-500">Belum ada testimoni. Jadilah yang pertama menulis ulasan!</div>`}
+        </section>`;
+    }
+
+    function renderPublicFooter() {
+      const s = state.settings;
+      return `
+        <footer class="bg-[#0B1120] text-gray-300 pt-12 pb-24 lg:pb-12 mt-8">
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-3 gap-8 pb-8 border-b border-white/10">
+            <div>
+              <div class="flex items-center gap-3 mb-3">
+                <div class="w-9 h-9 rounded-xl bg-[#F15E2B] text-white flex items-center justify-center"><i data-lucide="shopping-bag" class="w-4 h-4"></i></div>
+                <div><div class="text-base font-extrabold text-white">${esc(s.brandName)}</div><div class="text-[11px] text-gray-400">${esc(s.brandTagline)}</div></div>
+              </div>
+              <p class="text-xs text-gray-400 leading-relaxed max-w-sm">Portal katalog aplikasi digital, modul skill, template siap pakai, dan layanan pembuatan aplikasi custom berbasis Firebase &amp; cloud modern.</p>
+            </div>
+            <div>
+              <div class="text-xs font-bold text-white uppercase tracking-wider mb-3">Navigasi Cepat</div>
+              <ul class="space-y-2 text-xs text-gray-400">
+                <li><a href="#katalog" class="hover:text-white">Produk Baru</a></li>
+                <li><a href="#kategori" class="hover:text-white">Kategori Aplikasi</a></li>
+                <li><a href="#deal" class="hover:text-white">Deal of the Day</a></li>
+                <li><a href="#custom" class="hover:text-white">Pesan Aplikasi Custom</a></li>
+              </ul>
+            </div>
+            <div>
+              <div class="text-xs font-bold text-white uppercase tracking-wider mb-3">Bantuan &amp; Akses</div>
+              <ul class="space-y-2 text-xs text-gray-400">
+                <li><button onclick="window.appActions.openClaimModal()" class="hover:text-white flex items-center gap-2"><i data-lucide="key-round" class="w-3.5 h-3.5 text-[#F15E2B]"></i>Klaim Token Produk</button></li>
+                <li><a href="${waLink(s.whatsappAdmin, 'Halo Admin, saya ingin bertanya tentang produk.')}" target="_blank" class="hover:text-white flex items-center gap-2"><i data-lucide="message-circle" class="w-3.5 h-3.5 text-emerald-400"></i>WA: +${esc(s.whatsappAdmin)}</a></li>
+                <li><button onclick="window.appActions.openAccountOrLogin()" class="hover:text-white flex items-center gap-2"><i data-lucide="shield" class="w-3.5 h-3.5 text-sky-400"></i>Login Admin / Member</button></li>
+              </ul>
+            </div>
+          </div>
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 text-center text-[11px] text-gray-500">${esc(s.footerCopy)}</div>
+        </footer>`;
+    }
+
+    function renderFloatingWhatsApp() {
+      return `
+        <a href="${waLink(state.settings.whatsappAdmin, 'Halo Admin, saya tertarik dengan aplikasi di katalog.')}" target="_blank" rel="noopener"
+           class="fixed left-4 bottom-20 lg:bottom-5 z-40 inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shadow-lg shadow-emerald-500/30 transition">
+          <i data-lucide="message-circle" class="w-4 h-4"></i><span>Chat Admin</span>
+        </a>`;
+    }
+
+    function renderMobileBottomNav() {
+      return `
+        <nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 glass-nav border-t border-gray-200 px-2 py-1.5 flex items-center justify-around">
+          <a href="#katalog" class="flex flex-col items-center gap-0.5 text-[10px] font-semibold text-[#F15E2B] px-2 py-1"><i data-lucide="home" class="w-5 h-5"></i>Produk</a>
+          <a href="#kategori" class="flex flex-col items-center gap-0.5 text-[10px] font-semibold text-gray-600 px-2 py-1"><i data-lucide="layout-grid" class="w-5 h-5"></i>Kategori</a>
+          <a href="#deal" class="flex flex-col items-center gap-0.5 text-[10px] font-semibold text-gray-600 px-2 py-1"><i data-lucide="flame" class="w-5 h-5"></i>Deal</a>
+          <button onclick="window.appActions.openClaimModal()" class="flex flex-col items-center gap-0.5 text-[10px] font-semibold text-gray-600 px-2 py-1"><i data-lucide="key-round" class="w-5 h-5"></i>Token</button>
+          <button onclick="window.appActions.openAccountOrLogin()" class="flex flex-col items-center gap-0.5 text-[10px] font-semibold text-gray-600 px-2 py-1"><i data-lucide="user" class="w-5 h-5"></i>Akun</button>
+        </nav>`;
+    }
+
+    function renderPublicShell() {
+      return `
+        <div class="min-h-screen flex flex-col bg-[#F9FAFB]">
+          ${renderPreviewBanner()}
+          ${renderTopNavbar()}
+          <main class="flex-1">
+            ${renderCatalogSection()}
+            ${renderTrustHighlightsSection()}
+            ${renderCategoriesSection()}
+            ${renderDealsDarkSection()}
+            ${renderCustomRequestView()}
+            ${renderTestimonialsView()}
+          </main>
+          ${renderPublicFooter()}
+          ${renderFloatingWhatsApp()}
+          ${renderMobileBottomNav()}
+        </div>`;
+    }
+
+    // =========================================================================
+    // PANEL MEMBER (SETELAH LOGIN USER FIRESTORE)
+    // =========================================================================
+    function renderMemberPanel() {
+      const owned = state.apps.filter(a => (state.currentUser?.ownedAppIds || []).includes(a.id));
+      return `
+        <div class="min-h-screen bg-[#F9FAFB]">
+          <header class="bg-[#0B1120] text-white px-4 sm:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-xl bg-[#F15E2B] flex items-center justify-center"><i data-lucide="user" class="w-4 h-4"></i></div>
+              <div><div class="text-sm font-bold">${esc(state.currentUser.fullName || state.currentUser.username)}</div><div class="text-[11px] text-gray-400">Panel Member • @${esc(state.currentUser.username)}</div></div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="window.appActions.setView('public')" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold">Lihat Katalog</button>
+              <button onclick="window.appActions.logout()" class="px-3 py-1.5 rounded-lg bg-red-500/20 text-red-300 hover:bg-red-500/30 text-xs font-semibold">Keluar</button>
+            </div>
+          </header>
+          <main class="max-w-5xl mx-auto px-4 py-8">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+              <div><h1 class="text-2xl font-extrabold text-gray-900">Aplikasi Saya</h1><p class="text-xs text-gray-500">Daftar produk yang aksesnya sudah terbuka untuk akun Anda.</p></div>
+              <button onclick="window.appActions.openClaimModal()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#F15E2B] text-white text-xs font-bold"><i data-lucide="key-round" class="w-4 h-4"></i>Klaim Token Baru</button>
+            </div>
+            ${owned.length
+              ? `<div class="grid grid-cols-1 md:grid-cols-2 gap-4">${owned.map(a => `
+                  <div class="bg-white rounded-2xl border border-gray-200 p-5 flex items-center justify-between gap-4">
+                    <div>
+                      <span class="px-2 py-0.5 rounded-full bg-orange-50 text-[#F15E2B] text-[10px] font-bold uppercase">${esc(a.category)}</span>
+                      <div class="text-sm font-extrabold text-gray-900 mt-1">${esc(a.title)}</div>
+                      <div class="text-xs text-gray-500">${esc(a.id)}</div>
+                    </div>
+                    <a href="${esc(a.downloadUrl || '#')}" target="_blank" rel="noopener" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0">Buka Akses</a>
+                  </div>`).join('')}</div>`
+              : `<div class="bg-white rounded-2xl border border-dashed border-gray-300 p-10 text-center text-sm text-gray-500">Belum ada aplikasi yang diklaim. Klik <b>Klaim Token Baru</b> untuk membuka akses produk Anda.</div>`}
+          </main>
+        </div>`;
+    }
+
+    // =========================================================================
+    // ADMIN STUDIO (DARK HEADER + DARK SIDEBAR PERSIS REFERENSI)
+    // =========================================================================
+    function renderAdminStudio() {
+      const menus = [
+        ['ringkasan', 'bar-chart-3', 'Ringkasan'],
+        ['produk', 'layers', 'Produk'],
+        ['kategori', 'tag', 'Kategori'],
+        ['token', 'key-round', 'Token & Klaim'],
+        ['pesanan', 'shopping-bag', 'Pesanan'],
+        ['custom', 'sparkles', 'Req Custom'],
+        ['testimoni', 'star', 'Testimoni'],
+        ['pengguna', 'users', 'Pengguna'],
+        ['pengaturan', 'settings', 'Pengaturan']
+      ];
+      return `
+        <div class="min-h-screen flex flex-col bg-[#F1F5F9]">
+          <header class="bg-[#0B1120] text-white h-16 px-4 lg:px-6 flex items-center justify-between border-b border-white/10 sticky top-0 z-30">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-xl bg-[#F15E2B] flex items-center justify-center"><i data-lucide="layout-grid" class="w-4 h-4"></i></div>
+              <div>
+                <div class="text-sm font-extrabold leading-tight">Admin Studio — Firebase Firestore v2</div>
+                <div class="text-[11px] text-gray-400 leading-tight">${esc(state.currentUser?.fullName || 'Administrator Utama')} • ADMIN</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="window.appActions.refreshAdmin()" class="w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center transition" title="Sinkron Data"><i data-lucide="refresh-cw" class="w-4 h-4"></i></button>
+              <button onclick="window.appActions.setView('public')" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold transition"><i data-lucide="external-link" class="w-3.5 h-3.5"></i>Lihat Katalog</button>
+              <button onclick="window.appActions.logout()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-red-200 text-xs font-semibold transition"><i data-lucide="log-out" class="w-3.5 h-3.5"></i>Keluar</button>
+            </div>
+          </header>
+
+          <div class="flex flex-1 min-h-0">
+            <aside class="hidden lg:flex w-60 bg-[#0B1120] text-gray-300 flex-col p-3 gap-1 shrink-0">
+              ${menus.map(([id, icon, lbl]) => `
+                <button onclick="window.appActions.setAdminTab('${id}')" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition ${state.adminTab === id ? 'bg-[#F15E2B] text-white shadow-sm' : 'hover:bg-white/5 text-gray-300'}">
+                  <i data-lucide="${icon}" class="w-4 h-4"></i><span>${lbl}</span>
+                </button>`).join('')}
+            </aside>
+
+            <main class="flex-1 p-4 lg:p-7 pb-24 lg:pb-10 overflow-x-auto">
+              ${renderAdminTabContent()}
+            </main>
+          </div>
+
+          <!-- Mobile Admin Bottom Bar -->
+          <nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#0B1120] border-t border-white/10 px-2 py-2 flex items-center gap-1 overflow-x-auto">
+            ${menus.map(([id, icon, lbl]) => `
+              <button onclick="window.appActions.setAdminTab('${id}')" class="shrink-0 flex flex-col items-center gap-0.5 px-3 py-1 rounded-lg text-[10px] font-semibold ${state.adminTab === id ? 'bg-[#F15E2B] text-white' : 'text-gray-400'}">
+                <i data-lucide="${icon}" class="w-4 h-4"></i><span>${lbl.split(' ')[0]}</span>
+              </button>`).join('')}
+          </nav>
+        </div>`;
+    }
+
+    function renderAdminTabContent() {
+      const omzet = state.orders.reduce((s, o) => s + Number(o.totalAmount || 0), 0);
+      const pendingOrders = state.orders.filter(o => o.status === 'Pending').length;
+      const activeTokens = state.tokens.filter(t => t.isActive !== false).length;
+
+      if (state.adminTab === 'ringkasan') {
+        return `
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+            <div>
+              <h1 class="text-xl lg:text-2xl font-extrabold text-gray-900">Ringkasan Database Firebase Firestore</h1>
+              <p class="text-xs text-gray-500 mt-0.5">Struktur v2 lengkap tanpa mengekspos tautan rahasia atau data pribadi ke jalur publik.</p>
+            </div>
+            ${IS_PREVIEW ? `<button onclick="window.appActions.seedPreview()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-700 hover:bg-gray-50"><i data-lucide="database" class="w-4 h-4 text-[#F15E2B]"></i>Isi Data Awal (Seed)</button>` : ''}
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            ${[
+              ['layers', 'bg-orange-50 text-[#F15E2B]', state.apps.length, 'Total Produk'],
+              ['wallet', 'bg-emerald-50 text-emerald-600', formatRp(omzet), 'Omzet Pesanan'],
+              ['shopping-bag', 'bg-sky-50 text-sky-600', pendingOrders, 'Pesanan Baru'],
+              ['key-round', 'bg-amber-50 text-amber-600', activeTokens, 'Token Aktif']
+            ].map(([ic, cl, val, lbl]) => `
+              <div class="bg-white rounded-2xl border border-gray-200 p-5 flex items-center gap-4 shadow-sm">
+                <div class="w-12 h-12 rounded-2xl ${cl} flex items-center justify-center shrink-0"><i data-lucide="${ic}" class="w-5 h-5"></i></div>
+                <div><div class="text-xl font-extrabold text-gray-900 tabular-nums">${val}</div><div class="text-xs text-gray-500">${lbl}</div></div>
+              </div>`).join('')}
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div class="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
+              <h2 class="text-sm font-extrabold text-gray-900 mb-4">Aksi Cepat</h2>
+              <div class="grid grid-cols-2 gap-3">
+                <button onclick="window.appActions.openAppForm()" class="p-3.5 rounded-xl bg-orange-50 hover:bg-orange-100 text-[#F15E2B] text-xs font-bold flex items-center gap-2 transition"><i data-lucide="plus" class="w-4 h-4"></i>Tambah Produk</button>
+                <button onclick="window.appActions.openTokenForm()" class="p-3.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-gray-800 text-xs font-bold flex items-center gap-2 transition"><i data-lucide="key-round" class="w-4 h-4"></i>Generate Token</button>
+                <button onclick="window.appActions.openCategoryForm()" class="p-3.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-gray-800 text-xs font-bold flex items-center gap-2 transition"><i data-lucide="tag" class="w-4 h-4"></i>Tambah Kategori</button>
+                <button onclick="window.appActions.setAdminTab('pengaturan')" class="p-3.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-gray-800 text-xs font-bold flex items-center gap-2 transition"><i data-lucide="settings" class="w-4 h-4"></i>Pengaturan Brand</button>
+              </div>
+            </div>
+            <div class="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="text-sm font-extrabold text-gray-900">Klaim Token Terbaru</h2>
+                <button onclick="window.appActions.setAdminTab('token')" class="text-xs font-bold text-[#F15E2B] hover:underline">Lihat Audit</button>
+              </div>
+              ${state.tokenClaims.length
+                ? state.tokenClaims.slice(0, 4).map(c => `
+                    <div class="bg-slate-50 rounded-xl p-3 flex items-center justify-between gap-2 mb-2">
+                      <div><div class="text-xs font-bold text-gray-900">${esc(c.claimerName)}</div><div class="text-[11px] text-gray-500">${esc(c.appTitle)}</div></div>
+                      <div class="text-right"><div class="text-[11px] font-bold text-[#F15E2B]">${esc(c.tokenCode)}</div><div class="text-[10px] text-gray-400">${esc(c.time)}</div></div>
+                    </div>`).join('')
+                : `<div class="text-xs text-gray-400 py-6 text-center">Belum ada riwayat klaim token.</div>`}
+            </div>
+          </div>`;
+      }
+
+      if (state.adminTab === 'produk') {
+        return `
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <div><h1 class="text-xl font-extrabold text-gray-900">Kelola Produk (apps)</h1><p class="text-xs text-gray-500">Tambah, ubah, atau hapus katalog produk digital Anda.</p></div>
+            <button onclick="window.appActions.openAppForm()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#F15E2B] hover:bg-[#D94D1E] text-white text-xs font-bold"><i data-lucide="plus" class="w-4 h-4"></i>Tambah Produk</button>
+          </div>
+          <div class="bg-white rounded-2xl border border-gray-200 overflow-x-auto shadow-sm">
+            <table class="w-full text-left text-xs min-w-[680px]">
+              <thead class="bg-slate-50 text-gray-500 uppercase text-[10px] tracking-wider border-b border-gray-200">
+                <tr><th class="px-5 py-3">Produk</th><th class="px-4 py-3">Kategori</th><th class="px-4 py-3">Harga</th><th class="px-4 py-3">Tema</th><th class="px-4 py-3">Status</th><th class="px-5 py-3 text-right">Aksi</th></tr>
+              </thead>
+              <tbody class="divide-y divide-gray-100">
+                ${state.apps.map(a => `
+                  <tr>
+                    <td class="px-5 py-3.5"><div class="font-bold text-gray-900">${esc(a.title)}</div><div class="text-[11px] text-gray-400">${esc(a.id)}${a.isDeal ? ' • <span class="text-[#F15E2B] font-bold">DEAL</span>' : ''}${a.downloadUrl ? ' • <span class="text-emerald-600 font-semibold">File OK</span>' : ''}</div></td>
+                    <td class="px-4 py-3.5"><span class="px-2 py-0.5 rounded-full bg-orange-50 text-[#F15E2B] text-[10px] font-bold">${esc(a.category)}</span></td>
+                    <td class="px-4 py-3.5"><div class="font-bold text-gray-900">${formatRp(a.price)}</div>${a.originalPrice > a.price ? `<div class="text-[10px] text-gray-400 line-through">${formatRp(a.originalPrice)}</div>` : ''}</td>
+                    <td class="px-4 py-3.5 font-semibold text-gray-600">${esc(a.theme || 'ORANGE')}</td>
+                    <td class="px-4 py-3.5"><span class="px-2 py-0.5 rounded-full ${a.isActive !== false ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-500'} text-[10px] font-bold">${a.isActive !== false ? 'AKTIF' : 'NONAKTIF'}</span></td>
+                    <td class="px-5 py-3.5 text-right space-x-1.5">
+                      <button onclick="window.appActions.openAppForm('${esc(a.id)}')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 font-semibold">Edit</button>
+                      <button onclick="window.appActions.deleteApp('${esc(a.id)}')" class="px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 font-semibold">Hapus</button>
+                    </td>
+                  </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>`;
+      }
+
+      if (state.adminTab === 'kategori') {
+        return `
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <div><h1 class="text-xl font-extrabold text-gray-900">Kelola Kategori (categories)</h1><p class="text-xs text-gray-500">Atur urutan, ikon Lucide, dan warna badge kategori.</p></div>
+            <button onclick="window.appActions.openCategoryForm()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#F15E2B] hover:bg-[#D94D1E] text-white text-xs font-bold"><i data-lucide="plus" class="w-4 h-4"></i>Tambah Kategori</button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            ${state.categories.map((c, i) => `
+              <div class="bg-white rounded-2xl border border-gray-200 p-4 flex items-center justify-between gap-3 shadow-sm">
+                <div class="flex items-center gap-3">
+                  <div class="w-11 h-11 rounded-xl ${esc(c.color || CAT_COLORS[i % CAT_COLORS.length])} text-white flex items-center justify-center"><i data-lucide="${esc(c.icon || 'tag')}" class="w-5 h-5"></i></div>
+                  <div><div class="text-sm font-extrabold text-gray-900 uppercase">${esc(c.name)}</div><div class="text-[11px] text-gray-400">Urutan: ${c.sortOrder || i + 1} • ${esc(c.icon || 'tag')}</div></div>
+                </div>
+                <div class="flex gap-1.5">
+                  <button onclick="window.appActions.openCategoryForm('${esc(c.id)}')" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                  <button onclick="window.appActions.deleteCategory('${esc(c.id)}')" class="w-8 h-8 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 flex items-center justify-center"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+              </div>`).join('')}
+          </div>`;
+      }
+
+      if (state.adminTab === 'token') {
+        const appName = (id) => (state.apps.find(a => a.id === id) || {}).title || id;
+        return `
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <div><h1 class="text-xl font-extrabold text-gray-900">Token Akses (tokens)</h1><p class="text-xs text-gray-500">Audit klaim tersimpan terpisah di koleksi <code>tokenClaims</code>.</p></div>
+            <button onclick="window.appActions.openTokenForm()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#F15E2B] hover:bg-[#D94D1E] text-white text-xs font-bold"><i data-lucide="plus" class="w-4 h-4"></i>Generate Token</button>
+          </div>
+          <div class="bg-white rounded-2xl border border-gray-200 overflow-x-auto shadow-sm mb-8">
+            <table class="w-full text-left text-xs min-w-[680px]">
+              <thead class="bg-slate-50 text-gray-500 uppercase text-[10px] tracking-wider border-b border-gray-200">
+                <tr><th class="px-5 py-3">Kode</th><th class="px-4 py-3">Produk</th><th class="px-4 py-3">Kuota</th><th class="px-4 py-3">Terakhir Klaim</th><th class="px-4 py-3">Status</th><th class="px-5 py-3 text-right">Aksi</th></tr>
+              </thead>
+              <tbody class="divide-y divide-gray-100">
+                ${state.tokens.map(t => `
+                  <tr>
+                    <td class="px-5 py-3 font-extrabold text-gray-900">${esc(t.code)}</td>
+                    <td class="px-4 py-3 text-gray-700">${esc(appName(t.appId))}</td>
+                    <td class="px-4 py-3 font-bold">${t.usedCount || 0} / ${t.maxUses || 1}</td>
+                    <td class="px-4 py-3 text-gray-500">${esc(t.lastClaimedAt || '-')}</td>
+                    <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full ${t.isActive !== false ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'} text-[10px] font-bold">${t.isActive !== false ? 'ACTIVE' : 'NONAKTIF'}</span></td>
+                    <td class="px-5 py-3 text-right space-x-1">
+                      <button onclick="window.appActions.copy('${esc(t.code)}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-semibold">Salin</button>
+                      <button onclick="window.appActions.toggleToken('${esc(t.code)}')" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 font-semibold">${t.isActive !== false ? 'Nonaktifkan' : 'Aktifkan'}</button>
+                      <button onclick="window.appActions.deleteToken('${esc(t.code)}')" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 font-semibold">Hapus</button>
+                    </td>
+                  </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+          <div class="flex items-center justify-between mb-3">
+            <div><h2 class="text-base font-extrabold text-gray-900">Riwayat Audit Klaim (${state.tokenClaims.length})</h2><p class="text-xs text-gray-500">Rekam transaksi setiap klaim token.</p></div>
+            <button onclick="window.appActions.exportClaimsCSV()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-gray-200 text-xs font-bold hover:bg-gray-50"><i data-lucide="download" class="w-3.5 h-3.5"></i>Ekspor CSV</button>
+          </div>
+          <div class="bg-white rounded-2xl border border-gray-200 overflow-x-auto shadow-sm">
+            <table class="w-full text-left text-xs min-w-[600px]">
+              <thead class="bg-slate-50 text-gray-500 uppercase text-[10px] tracking-wider border-b border-gray-200"><tr><th class="px-5 py-3">Waktu</th><th class="px-4 py-3">Kode</th><th class="px-4 py-3">Produk</th><th class="px-4 py-3">Pengklaim</th><th class="px-5 py-3">Kontak</th></tr></thead>
+              <tbody class="divide-y divide-gray-100">
+                ${state.tokenClaims.map(c => `<tr><td class="px-5 py-3 text-gray-500">${esc(c.time)}</td><td class="px-4 py-3 font-bold">${esc(c.tokenCode)}</td><td class="px-4 py-3">${esc(c.appTitle)}</td><td class="px-4 py-3 font-bold">${esc(c.claimerName)} <span class="text-gray-400 font-normal">(@${esc(c.claimerUsername || '-')})</span></td><td class="px-5 py-3 text-gray-500">${esc(c.contact || '-')}</td></tr>`).join('')}
+              </tbody>
+            </table>
+          </div>`;
+      }
+
+      if (state.adminTab === 'pesanan') {
+        return `
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <div><h1 class="text-xl font-extrabold text-gray-900">Pesanan Keranjang (orders)</h1><p class="text-xs text-gray-500">Perbarui status pembayaran dan follow-up lewat WhatsApp.</p></div>
+            <button onclick="window.appActions.exportOrdersCSV()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-gray-200 text-xs font-bold hover:bg-gray-50"><i data-lucide="download" class="w-3.5 h-3.5"></i>Ekspor CSV</button>
+          </div>
+          <div class="bg-white rounded-2xl border border-gray-200 overflow-x-auto shadow-sm">
+            <table class="w-full text-left text-xs min-w-[680px]">
+              <thead class="bg-slate-50 text-gray-500 uppercase text-[10px] tracking-wider border-b border-gray-200"><tr><th class="px-5 py-3">ID &amp; Tanggal</th><th class="px-4 py-3">Pembeli</th><th class="px-4 py-3">Item</th><th class="px-4 py-3">Total</th><th class="px-4 py-3">Status</th><th class="px-5 py-3 text-right">Follow-Up</th></tr></thead>
+              <tbody class="divide-y divide-gray-100">
+                ${state.orders.map(o => `
+                  <tr>
+                    <td class="px-5 py-3.5"><div class="font-bold text-gray-900">${esc(o.id)}</div><div class="text-[10px] text-gray-400">${esc(o.date || '')}</div></td>
+                    <td class="px-4 py-3.5"><div class="font-bold">${esc(o.customerName)}</div><div class="text-[11px] text-gray-400">${esc(o.whatsapp)}</div></td>
+                    <td class="px-4 py-3.5 text-gray-700">${(o.items || []).map(i => esc(i.title)).join(', ')}${o.note ? `<div class="text-[10px] text-gray-400 italic">${esc(o.note)}</div>` : ''}</td>
+                    <td class="px-4 py-3.5 font-extrabold">${formatRp(o.totalAmount)}</td>
+                    <td class="px-4 py-3.5">
+                      <select onchange="window.appActions.updateOrderStatus('${esc(o.id)}', this.value)" class="px-2.5 py-1 rounded-lg border border-gray-200 text-xs font-bold bg-white">
+                        <option ${o.status==='Pending'?'selected':''}>Pending</option>
+                        <option ${o.status==='Selesai'?'selected':''}>Selesai</option>
+                        <option ${o.status==='Batal'?'selected':''}>Batal</option>
+                      </select>
+                    </td>
+                    <td class="px-5 py-3.5 text-right"><a href="${waLink(o.whatsapp, `Halo ${o.customerName}, terkait pesanan ${o.id} sebesar ${formatRp(o.totalAmount)}.`)}" target="_blank" class="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 font-bold hover:bg-emerald-100">WA</a></td>
+                  </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>`;
+      }
+
+      if (state.adminTab === 'custom') {
+        return `
+          <div class="mb-5"><h1 class="text-xl font-extrabold text-gray-900">Permintaan Aplikasi Custom</h1><p class="text-xs text-gray-500">Daftar pengajuan dari formulir landing page.</p></div>
+          <div class="bg-white rounded-2xl border border-gray-200 overflow-x-auto shadow-sm">
+            <table class="w-full text-left text-xs min-w-[680px]">
+              <thead class="bg-slate-50 text-gray-500 uppercase text-[10px] tracking-wider border-b border-gray-200"><tr><th class="px-5 py-3">Pemohon</th><th class="px-4 py-3">Proyek</th><th class="px-4 py-3">Budget</th><th class="px-4 py-3">Status</th><th class="px-5 py-3 text-right">WA</th></tr></thead>
+              <tbody class="divide-y divide-gray-100">
+                ${state.customRequests.map(r => `
+                  <tr>
+                    <td class="px-5 py-3.5"><div class="font-bold">${esc(r.name)}</div><div class="text-[11px] text-gray-400">${esc(r.whatsapp)}</div></td>
+                    <td class="px-4 py-3.5"><div class="font-bold">${esc(r.appTitle || r.appType)}</div><div class="text-[11px] text-gray-500">${esc(r.notes)}</div></td>
+                    <td class="px-4 py-3.5 font-semibold">${esc(r.budget)}</td>
+                    <td class="px-4 py-3.5"><span class="px-2 py-0.5 rounded-full bg-orange-50 text-[#F15E2B] text-[10px] font-bold">${esc(r.status)}</span></td>
+                    <td class="px-5 py-3.5 text-right"><a href="${waLink(r.whatsapp, `Halo ${r.name}, menindaklanjuti request aplikasi custom Anda.`)}" target="_blank" class="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 font-bold">WA</a></td>
+                  </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>`;
+      }
+
+      if (state.adminTab === 'testimoni') {
+        return `
+          <div class="mb-5"><h1 class="text-xl font-extrabold text-gray-900">Kelola Testimoni</h1><p class="text-xs text-gray-500">Moderasi ulasan pengguna yang tampil di landing page.</p></div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${state.testimonials.map(t => `
+              <div class="bg-white rounded-2xl border border-gray-200 p-4 flex flex-col justify-between shadow-sm">
+                <div><div class="flex justify-between mb-1"><span class="font-bold text-sm">${esc(t.authorName)}</span><span class="text-amber-500 text-xs">${'★'.repeat(Number(t.rating || 5))}</span></div><div class="text-[10px] text-[#F15E2B] font-bold uppercase mb-2">${esc(t.appTitle)}</div><p class="text-xs text-gray-600">${esc(t.comment)}</p></div>
+                <div class="text-right mt-3"><button onclick="window.appActions.deleteTesti('${esc(t.id)}')" class="px-3 py-1 rounded-lg bg-red-50 text-red-600 text-xs font-bold">Hapus</button></div>
+              </div>`).join('')}
+          </div>`;
+      }
+
+      if (state.adminTab === 'pengguna') {
+        return `
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <div><h1 class="text-xl font-extrabold text-gray-900">Kelola Pengguna / Member (users)</h1><p class="text-xs text-gray-500">Akun login hybrid non-Auth untuk akses Member.</p></div>
+            <button onclick="window.appActions.openUserForm()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#F15E2B] text-white text-xs font-bold"><i data-lucide="plus" class="w-4 h-4"></i>Tambah Member</button>
+          </div>
+          <div class="bg-white rounded-2xl border border-gray-200 overflow-x-auto shadow-sm">
+            <table class="w-full text-left text-xs min-w-[540px]">
+              <thead class="bg-slate-50 text-gray-500 uppercase text-[10px] tracking-wider border-b border-gray-200"><tr><th class="px-5 py-3">Username</th><th class="px-4 py-3">Nama Lengkap</th><th class="px-4 py-3">WhatsApp</th><th class="px-4 py-3">Produk Dimiliki</th><th class="px-5 py-3 text-right">Aksi</th></tr></thead>
+              <tbody class="divide-y divide-gray-100">
+                ${state.users.map(u => `<tr><td class="px-5 py-3 font-bold">${esc(u.username)}</td><td class="px-4 py-3">${esc(u.fullName)}</td><td class="px-4 py-3">${esc(u.whatsapp || '-')}</td><td class="px-4 py-3">${(u.ownedAppIds || []).length} produk</td><td class="px-5 py-3 text-right"><button onclick="window.appActions.deleteUser('${esc(u.username)}')" class="px-3 py-1 rounded-lg bg-red-50 text-red-600 font-bold">Hapus</button></td></tr>`).join('')}
+              </tbody>
+            </table>
+          </div>`;
+      }
+
+      // Pengaturan
+      const s = state.settings;
+      return `
+        <div class="mb-5"><h1 class="text-xl font-extrabold text-gray-900">Pengaturan Landing Page</h1><p class="text-xs text-gray-500">Sesuaikan identitas brand, nomor WhatsApp, badge promo, dan timer flash sale.</p></div>
+        <form id="settings-form" class="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm max-w-3xl space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div><label class="block text-xs font-bold text-gray-700 mb-1">Nama Brand</label><input name="brandName" value="${esc(s.brandName)}" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm" /></div>
+            <div><label class="block text-xs font-bold text-gray-700 mb-1">Tagline Pendek</label><input name="brandTagline" value="${esc(s.brandTagline)}" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm" /></div>
+            <div><label class="block text-xs font-bold text-gray-700 mb-1">WhatsApp Admin (628xx)</label><input name="whatsappAdmin" value="${esc(s.whatsappAdmin)}" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm" /></div>
+            <div><label class="block text-xs font-bold text-gray-700 mb-1">URL Logo (https://)</label><input name="logoUrl" value="${esc(s.logoUrl)}" placeholder="Kosongkan untuk ikon tas" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm" /></div>
+          </div>
+          <div><label class="block text-xs font-bold text-gray-700 mb-1">Teks Pill Atas Katalog</label><input name="pillText" value="${esc(s.pillText)}" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm" /></div>
+          <div><label class="block text-xs font-bold text-gray-700 mb-1">Judul Katalog Utama</label><input name="catalogTitle" value="${esc(s.catalogTitle)}" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm" /></div>
+          <div><label class="block text-xs font-bold text-gray-700 mb-1">Subjudul Katalog</label><input name="catalogSubtitle" value="${esc(s.catalogSubtitle)}" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm" /></div>
+          <div><label class="block text-xs font-bold text-gray-700 mb-1">Batas Waktu Deal of the Day</label><input type="datetime-local" name="dealDeadline" value="${esc(s.dealDeadline)}" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm" /></div>
+          <div><label class="block text-xs font-bold text-gray-700 mb-1">Teks Footer Copyright</label><input name="footerCopy" value="${esc(s.footerCopy)}" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm" /></div>
+          <div class="pt-2"><button type="submit" class="px-6 py-2.5 rounded-xl bg-[#F15E2B] hover:bg-[#D94D1E] text-white text-sm font-bold shadow-sm">Simpan Pengaturan</button></div>
+        </form>`;
+    }
+
+    // =========================================================================
+    // MODAL & SLIDE-OVER KERANJANG
+    // =========================================================================
+    function closeModal() { document.getElementById('modal-root').innerHTML = ''; }
+    function showModal(title, bodyHtml, maxW = 'max-w-lg') {
+      document.getElementById('modal-root').innerHTML = `
+        <div class="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) window.appActions.closeModal()">
+          <div class="bg-white rounded-2xl shadow-2xl w-full ${maxW} max-h-[90vh] flex flex-col overflow-hidden">
+            <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+              <h3 class="text-base font-extrabold text-gray-900">${title}</h3>
+              <button onclick="window.appActions.closeModal()" class="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center text-gray-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div class="p-5 overflow-y-auto">${bodyHtml}</div>
+          </div>
+        </div>`;
+      lucide.createIcons();
+    }
+
+    function renderCartDrawer() {
+      if (!state.cartOpen) return '';
+      const total = state.cart.reduce((s, i) => s + Number(i.price || 0), 0);
+      return `
+        <div class="fixed inset-0 z-[90] bg-black/40 backdrop-blur-sm flex justify-end" onclick="if(event.target===this) window.appActions.closeCart()">
+          <div class="bg-white w-full max-w-md h-full flex flex-col shadow-2xl">
+            <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+              <h3 class="text-base font-extrabold text-gray-900">Keranjang (${state.cart.length})</h3>
+              <button onclick="window.appActions.closeCart()" class="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div class="flex-1 overflow-y-auto p-5 space-y-3">
+              ${state.cart.length
+                ? state.cart.map((it, idx) => `
+                    <div class="flex items-center justify-between gap-3 bg-slate-50 rounded-xl p-3">
+                      <div><div class="text-xs font-bold text-gray-900">${esc(it.title)}</div><div class="text-xs font-extrabold text-[#F15E2B]">${formatRp(it.price)}</div></div>
+                      <button onclick="window.appActions.removeFromCart(${idx})" class="w-8 h-8 rounded-lg bg-white border border-gray-200 text-red-500 flex items-center justify-center"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                    </div>`).join('')
+                : `<div class="text-center text-sm text-gray-400 py-10">Keranjang masih kosong.</div>`}
+            </div>
+            ${state.cart.length ? `
+              <form id="checkout-form" class="p-5 border-t border-gray-100 space-y-3 bg-slate-50">
+                <div class="flex justify-between text-sm font-extrabold"><span>Total</span><span class="text-[#F15E2B]">${formatRp(total)}</span></div>
+                <input name="customerName" required placeholder="Nama Lengkap Anda *" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-sm" />
+                <input name="whatsapp" required placeholder="Nomor WhatsApp (08xx) *" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-sm" />
+                <button type="submit" class="w-full py-3 rounded-xl bg-[#F15E2B] hover:bg-[#D94D1E] text-white text-sm font-bold shadow-sm">Checkout &amp; Konfirmasi WA</button>
+              </form>` : ''}
+          </div>
+        </div>`;
+    }
+
+    // =========================================================================
+    // AKSI GLOBAL (window.appActions)
+    // =========================================================================
+    window.appActions = {
+      closeModal,
+      copy: copyText,
+      setView(v) { state.view = v; render(); window.scrollTo(0, 0); },
+      setAdminTab(t) { state.adminTab = t; render(); },
+      setCategory(cat) { state.selectedCategory = cat; render(); },
+      pickCategoryAndScroll(cat) {
+        state.selectedCategory = cat;
+        render();
+        document.getElementById('katalog')?.scrollIntoView({ behavior: 'smooth' });
+      },
+      openCart() { state.cartOpen = true; render(); },
+      closeCart() { state.cartOpen = false; render(); },
+      addToCart(appId) {
+        const app = state.apps.find(a => a.id === appId);
+        if (!app) return;
+        if (state.cart.some(i => i.id === app.id)) return showToast('Produk sudah ada di keranjang', 'info');
+        state.cart.push({ id: app.id, title: app.title, price: app.price });
+        showToast(`${app.title} ditambahkan ke keranjang`);
+        render();
+      },
+      buyNow(appId) {
+        this.addToCart(appId);
+        state.cartOpen = true;
+        render();
+      },
+      removeFromCart(idx) { state.cart.splice(idx, 1); render(); },
+      openVideo(appId) {
+        const app = state.apps.find(a => a.id === appId);
+        const embed = getYouTubeEmbed(app?.videoUrl);
+        if (!embed) return showToast('URL Video tidak valid', 'error');
+        showModal(`Preview: ${esc(app.title)}`, `<div class="aspect-video rounded-xl overflow-hidden bg-black"><iframe src="${embed}" class="w-full h-full" allowfullscreen allow="autoplay"></iframe></div>`, 'max-w-2xl');
+      },
+      openAccountOrLogin() {
+        if (state.currentUser) {
+          state.view = state.currentUser.role === 'admin' ? 'admin' : 'member';
+          return render();
+        }
+        showModal('Masuk Akun', `
+          <div class="space-y-4">
+            <div class="grid grid-cols-2 gap-2 bg-gray-100 p-1 rounded-xl">
+              <button type="button" id="tab-login-member" class="py-2 rounded-lg text-xs font-bold bg-white shadow-sm text-gray-900">Member</button>
+              <button type="button" id="tab-login-admin" class="py-2 rounded-lg text-xs font-bold text-gray-500">Admin</button>
+            </div>
+            <form id="login-form" class="space-y-3">
+              <input type="hidden" name="mode" id="login-mode" value="member" />
+              <div><label id="login-id-label" class="block text-xs font-bold text-gray-700 mb-1">Username Member</label><input name="identity" required placeholder="peserta" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm" /></div>
+              <div><label class="block text-xs font-bold text-gray-700 mb-1">Password</label><input type="password" name="password" required placeholder="••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm" /></div>
+              ${IS_PREVIEW ? `<p class="text-[11px] bg-amber-50 border border-amber-200 text-amber-800 rounded-lg p-2">Demo Member: <b>peserta / 123456</b><br/>Demo Admin: <b>admin@demo.local / admin123</b></p>` : ''}
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-[#F15E2B] hover:bg-[#D94D1E] text-white text-sm font-bold">Masuk Sekarang</button>
+            </form>
+          </div>`);
+        const tMem = document.getElementById('tab-login-member');
+        const tAdm = document.getElementById('tab-login-admin');
+        const mode = document.getElementById('login-mode');
+        const lbl = document.getElementById('login-id-label');
+        tMem.onclick = () => { mode.value = 'member'; lbl.textContent = 'Username Member'; tMem.className = 'py-2 rounded-lg text-xs font-bold bg-white shadow-sm text-gray-900'; tAdm.className = 'py-2 rounded-lg text-xs font-bold text-gray-500'; };
+        tAdm.onclick = () => { mode.value = 'admin'; lbl.textContent = 'Email Admin (Firebase Auth)'; tAdm.className = 'py-2 rounded-lg text-xs font-bold bg-white shadow-sm text-gray-900'; tMem.className = 'py-2 rounded-lg text-xs font-bold text-gray-500'; };
+        document.getElementById('login-form').onsubmit = async (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const m = fd.get('mode');
+          const id = String(fd.get('identity') || '').trim();
+          const pw = String(fd.get('password') || '');
+          if (m === 'admin') {
+            if (IS_PREVIEW) {
+              if (id === 'admin@demo.local' && pw === 'admin123') {
+                state.currentUser = { role: 'admin', email: id, fullName: 'Administrator Utama' };
+                closeModal(); state.view = 'admin'; render(); showToast('Selamat datang di Admin Studio');
+              } else showToast('Akun demo Admin salah', 'error');
+            } else {
+              try {
+                await fb.authMod.signInWithEmailAndPassword(fb.auth, id, pw);
+                closeModal(); state.view = 'admin'; showToast('Login Admin berhasil');
+              } catch (err) { showToast('Email atau password Admin salah', 'error'); }
+            }
+          } else {
+            if (IS_PREVIEW) {
+              const u = state.users.find(x => x.username === id && (x.plainDemoPass === pw || x.passwordHash === pw));
+              if (u) {
+                state.currentUser = { role: 'user', ...u };
+                closeModal(); state.view = 'member'; render(); showToast('Login Member berhasil');
+              } else showToast('Username atau password salah', 'error');
+            } else {
+              try {
+                const snap = await fb.fsMod.getDoc(fb.fsMod.doc(fb.db, 'users', id));
+                const pwHash = await hashPassword(pw);
+                if (snap.exists() && snap.data().password === pwHash) {
+                  state.currentUser = { role: 'user', id: snap.id, ...snap.data() };
+                  closeModal(); state.view = 'member'; render(); showToast('Login Member berhasil');
+                } else showToast('Username atau password salah', 'error');
+              } catch (err) { showToast('Gagal memvalidasi akun member', 'error'); }
+            }
+          }
+        };
+      },
+      async logout() {
+        if (!IS_PREVIEW && fb && state.currentUser?.role === 'admin') {
+          await fb.authMod.signOut(fb.auth).catch(() => {});
+        }
+        state.currentUser = null;
+        state.view = 'public';
+        render();
+        showToast('Berhasil keluar');
+      },
+      openClaimModal() {
+        showModal('Klaim Token Produk', `
+          <form id="claim-form" class="space-y-3">
+            <p class="text-xs text-gray-500">Masukkan kode token untuk membuka tautan akses produk Anda.</p>
+            <div><label class="block text-xs font-bold text-gray-700 mb-1">Kode Token *</label><input name="code" required placeholder="Contoh: NNS-DEMO-2026" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm uppercase font-bold" /></div>
+            <div><label class="block text-xs font-bold text-gray-700 mb-1">Nama Lengkap *</label><input name="name" required value="${esc(state.currentUser?.fullName || '')}" placeholder="Nama Anda" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm" /></div>
+            <div><label class="block text-xs font-bold text-gray-700 mb-1">Email / No. WA</label><input name="contact" placeholder="Opsional" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm" /></div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-[#F15E2B] hover:bg-[#D94D1E] text-white text-sm font-bold">Validasi &amp; Klaim Token</button>
+          </form>`);
+        document.getElementById('claim-form').onsubmit = async (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const code = String(fd.get('code') || '').trim().toUpperCase();
+          const name = String(fd.get('name') || '').trim();
+          const contact = String(fd.get('contact') || '').trim();
+          if (IS_PREVIEW) {
+            const t = state.tokens.find(x => x.code === code);
+            if (!t || t.isActive === false) return showToast('Token tidak ditemukan atau nonaktif', 'error');
+            if ((t.usedCount || 0) >= (t.maxUses || 1)) return showToast('Kuota token sudah habis', 'error');
+            t.usedCount = (t.usedCount || 0) + 1;
+            t.lastClaimedAt = nowStr();
+            const app = state.apps.find(a => a.id === t.appId);
+            state.tokenClaims.unshift({ id: 'CLM-' + Date.now(), time: nowStr(), tokenCode: code, appTitle: app?.title || t.appId, claimerName: name, claimerUsername: state.currentUser?.username || 'tamu', contact });
+            if (state.currentUser?.role === 'user' && app && !state.currentUser.ownedAppIds.includes(app.id)) state.currentUser.ownedAppIds.push(app.id);
+            showModal('Klaim Berhasil!', `<div class="text-center space-y-3"><div class="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto"><i data-lucide="check" class="w-6 h-6"></i></div><div class="font-bold text-gray-900">${esc(app?.title || t.appId)}</div><a href="${esc(app?.downloadUrl || '#')}" target="_blank" class="inline-block px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">Buka Tautan Unduhan</a></div>`);
+          } else {
+            showToast('Menghubungi Firestore...', 'info');
+            try {
+              const tRef = fb.fsMod.doc(fb.db, 'tokens', code);
+              const tSnap = await fb.fsMod.getDoc(tRef);
+              if (!tSnap.exists() || tSnap.data().isActive === false) return showToast('Token tidak valid atau nonaktif', 'error');
+              const td = tSnap.data();
+              if ((td.usedCount || 0) >= (td.maxUses || 1)) return showToast('Kuota token habis', 'error');
+              await fb.fsMod.updateDoc(tRef, { usedCount: (td.usedCount || 0) + 1, usedByUsername: state.currentUser?.username || name, usedAt: fb.fsMod.serverTimestamp(), lastClaimedAt: nowStr() });
+              const app = state.apps.find(a => a.id === td.appId);
+              await fb.fsMod.addDoc(fb.fsMod.collection(fb.db, 'tokenClaims'), { tokenCode: code, appTitle: app?.title || td.appId, claimerName: name, claimerUsername: state.currentUser?.username || 'tamu', contact, claimedAt: fb.fsMod.serverTimestamp(), time: nowStr() });
+              showModal('Klaim Berhasil!', `<div class="text-center space-y-3"><div class="font-bold text-gray-900">${esc(app?.title || td.appId)}</div><a href="${esc(app?.downloadUrl || '#')}" target="_blank" class="inline-block px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">Buka Akses</a></div>`);
+            } catch (err) { showToast('Gagal memvalidasi token di Firestore', 'error'); }
+          }
+        };
+      },
+      openTestiModal() {
+        showModal('Tulis Testimoni', `
+          <form id="testi-form" class="space-y-3">
+            <div><label class="block text-xs font-bold mb-1">Nama Anda *</label><input name="authorName" required class="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm" /></div>
+            <div><label class="block text-xs font-bold mb-1">Profesi / Instansi</label><input name="role" placeholder="Contoh: Pemilik UMKM" class="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm" /></div>
+            <div><label class="block text-xs font-bold mb-1">Produk *</label><select name="appTitle" class="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm bg-white">${state.apps.map(a => `<option>${esc(a.title)}</option>`).join('')}</select></div>
+            <div><label class="block text-xs font-bold mb-1">Rating</label><select name="rating" class="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm bg-white"><option value="5">5 Bintang</option><option value="4">4 Bintang</option><option value="3">3 Bintang</option></select></div>
+            <div><label class="block text-xs font-bold mb-1">Komentar *</label><textarea name="comment" rows="3" required class="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"></textarea></div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-[#F15E2B] text-white text-sm font-bold">Kirim Ulasan</button>
+          </form>`);
+        document.getElementById('testi-form').onsubmit = async (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const item = { authorName: fd.get('authorName'), role: fd.get('role') || 'Pengguna', appTitle: fd.get('appTitle'), rating: Number(fd.get('rating')), comment: fd.get('comment') };
+          if (IS_PREVIEW) {
+            state.testimonials.unshift({ id: 'TST-' + Date.now(), ...item });
+          } else {
+            const ref = await fb.fsMod.addDoc(fb.fsMod.collection(fb.db, 'testimonials'), item);
+            state.testimonials.unshift({ id: ref.id, ...item });
+          }
+          closeModal(); render(); showToast('Terima kasih atas testimoni Anda!');
+        };
+      },
+      async refreshAdmin() {
+        if (!IS_PREVIEW) { await fetchPublicFirestore(); await fetchAdminFirestore(); }
+        render(); showToast('Data diperbarui');
+      },
+      seedPreview() { loadPreviewData(); render(); showToast('Data awal demo dimuat ulang'); },
+      openAppForm(id = '') {
+        const a = state.apps.find(x => x.id === id) || { id: 'PRD-' + String(state.apps.length + 1).padStart(3, '0'), title: '', category: state.categories[0]?.name || 'SKILL', badge: 'NEW', monogram: 'APP', theme: 'ORANGE', description: '', thumbnailUrl: '', price: 50000, originalPrice: 100000, demoUrl: '', videoUrl: '', downloadUrl: '', isDeal: false, isActive: true };
+        showModal(id ? 'Edit Produk' : 'Tambah Produk', `
+          <form id="app-form" class="space-y-3 text-xs">
+            <div class="grid grid-cols-2 gap-3">
+              <div><label class="font-bold block mb-1">ID Produk</label><input name="id" value="${esc(a.id)}" ${id ? 'readonly' : ''} class="w-full px-3 py-2 rounded-xl border bg-slate-50" /></div>
+              <div><label class="font-bold block mb-1">Kategori</label><select name="category" class="w-full px-3 py-2 rounded-xl border bg-white">${state.categories.map(c => `<option ${a.category===c.name?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
+            </div>
+            <div><label class="font-bold block mb-1">Judul Produk *</label><input name="title" required value="${esc(a.title)}" class="w-full px-3 py-2 rounded-xl border" /></div>
+            <div><label class="font-bold block mb-1">Deskripsi *</label><textarea name="description" rows="2" required class="w-full px-3 py-2 rounded-xl border">${esc(a.description)}</textarea></div>
+            <div class="grid grid-cols-3 gap-2">
+              <div><label class="font-bold block mb-1">Monogram</label><input name="monogram" value="${esc(a.monogram)}" maxlength="4" class="w-full px-3 py-2 rounded-xl border uppercase" /></div>
+              <div><label class="font-bold block mb-1">Tema</label><select name="theme" class="w-full px-3 py-2 rounded-xl border bg-white">${Object.keys(THEME_STYLES).map(k => `<option ${a.theme===k?'selected':''}>${k}</option>`).join('')}</select></div>
+              <div><label class="font-bold block mb-1">Badge</label><select name="badge" class="w-full px-3 py-2 rounded-xl border bg-white"><option value="">Kosong</option><option ${a.badge==='NEW'?'selected':''}>NEW</option><option ${a.badge==='HOT'?'selected':''}>HOT</option><option ${a.badge==='BEST'?'selected':''}>BEST</option></select></div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div><label class="font-bold block mb-1">Harga Jual (Rp)</label><input type="number" name="price" value="${a.price}" class="w-full px-3 py-2 rounded-xl border" /></div>
+              <div><label class="font-bold block mb-1">Harga Coret (Rp)</label><input type="number" name="originalPrice" value="${a.originalPrice}" class="w-full px-3 py-2 rounded-xl border" /></div>
+            </div>
+            <div><label class="font-bold block mb-1">URL Thumbnail (opsional)</label><input name="thumbnailUrl" value="${esc(a.thumbnailUrl)}" placeholder="https://..." class="w-full px-3 py-2 rounded-xl border" /></div>
+            <div class="grid grid-cols-2 gap-3">
+              <div><label class="font-bold block mb-1">URL Live Demo</label><input name="demoUrl" value="${esc(a.demoUrl)}" class="w-full px-3 py-2 rounded-xl border" /></div>
+              <div><label class="font-bold block mb-1">URL Video YouTube</label><input name="videoUrl" value="${esc(a.videoUrl)}" class="w-full px-3 py-2 rounded-xl border" /></div>
+            </div>
+            <div><label class="font-bold block mb-1">URL File Unduhan / Akses</label><input name="downloadUrl" value="${esc(a.downloadUrl)}" class="w-full px-3 py-2 rounded-xl border" /></div>
+            <div class="flex gap-4 pt-1">
+              <label class="inline-flex items-center gap-2 font-semibold"><input type="checkbox" name="isDeal" ${a.isDeal?'checked':''} /> Deal of the Day</label>
+              <label class="inline-flex items-center gap-2 font-semibold"><input type="checkbox" name="isActive" ${a.isActive!==false?'checked':''} /> Aktif Tampil</label>
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-[#F15E2B] text-white font-bold text-sm">Simpan Produk</button>
+          </form>`, 'max-w-xl');
+        document.getElementById('app-form').onsubmit = async (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const data = {
+            id: fd.get('id'), title: String(fd.get('title')).toUpperCase(), category: fd.get('category'),
+            monogram: String(fd.get('monogram') || 'APP').toUpperCase(), theme: fd.get('theme'), badge: fd.get('badge'),
+            description: fd.get('description'), thumbnailUrl: fd.get('thumbnailUrl'),
+            price: Number(fd.get('price') || 0), originalPrice: Number(fd.get('originalPrice') || 0),
+            demoUrl: fd.get('demoUrl'), videoUrl: fd.get('videoUrl'), downloadUrl: fd.get('downloadUrl'),
+            isDeal: fd.get('isDeal') === 'on', isActive: fd.get('isActive') === 'on', createdAt: a.createdAt || new Date().toISOString()
+          };
+          if (IS_PREVIEW) {
+            const idx = state.apps.findIndex(x => x.id === data.id);
+            if (idx >= 0) state.apps[idx] = data; else state.apps.unshift(data);
+          } else {
+            await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'apps', data.id), data);
+            await fetchPublicFirestore();
+          }
+          closeModal(); render(); showToast('Produk disimpan');
+        };
+      },
+      async deleteApp(id) {
+        if (IS_PREVIEW) state.apps = state.apps.filter(a => a.id !== id);
+        else { await fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, 'apps', id)); await fetchPublicFirestore(); }
+        render(); showToast('Produk dihapus');
+      },
+      openCategoryForm(id = '') {
+        const c = state.categories.find(x => x.id === id) || { id: 'cat-' + Date.now(), name: '', icon: 'tag', sortOrder: state.categories.length + 1, color: CAT_COLORS[state.categories.length % CAT_COLORS.length] };
+        showModal(id ? 'Edit Kategori' : 'Tambah Kategori', `
+          <form id="cat-form" class="space-y-3 text-xs">
+            <div><label class="font-bold block mb-1">Nama Kategori *</label><input name="name" required value="${esc(c.name)}" class="w-full px-3 py-2 rounded-xl border uppercase" /></div>
+            <div class="grid grid-cols-2 gap-3">
+              <div><label class="font-bold block mb-1">Ikon Lucide</label><input name="icon" value="${esc(c.icon)}" placeholder="cpu / tag / store" class="w-full px-3 py-2 rounded-xl border" /></div>
+              <div><label class="font-bold block mb-1">Urutan</label><input type="number" name="sortOrder" value="${c.sortOrder || 1}" class="w-full px-3 py-2 rounded-xl border" /></div>
+            </div>
+            <div><label class="font-bold block mb-1">Warna Badge</label><select name="color" class="w-full px-3 py-2 rounded-xl border bg-white">${CAT_COLORS.map(cl => `<option value="${cl}" ${c.color===cl?'selected':''}>${cl.replace('bg-','')}</option>`).join('')}</select></div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-[#F15E2B] text-white font-bold text-sm">Simpan Kategori</button>
+          </form>`);
+        document.getElementById('cat-form').onsubmit = async (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const data = { id: c.id, name: String(fd.get('name')).toUpperCase(), slug: String(fd.get('name')).toLowerCase().replace(/\s+/g, '-'), icon: fd.get('icon') || 'tag', sortOrder: Number(fd.get('sortOrder') || 1), color: fd.get('color') };
+          if (IS_PREVIEW) {
+            const idx = state.categories.findIndex(x => x.id === data.id);
+            if (idx >= 0) state.categories[idx] = data; else state.categories.push(data);
+            state.categories.sort((a, b) => a.sortOrder - b.sortOrder);
+          } else {
+            await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'categories', data.id), data);
+            await fetchPublicFirestore();
+          }
+          closeModal(); render(); showToast('Kategori disimpan');
+        };
+      },
+      async deleteCategory(id) {
+        if (IS_PREVIEW) state.categories = state.categories.filter(c => c.id !== id);
+        else { await fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, 'categories', id)); await fetchPublicFirestore(); }
+        render(); showToast('Kategori dihapus');
+      },
+      openTokenForm() {
+        const rand = 'NNS-' + Math.random().toString(36).slice(2, 8).toUpperCase();
+        showModal('Generate Token Baru', `
+          <form id="tok-form" class="space-y-3 text-xs">
+            <div><label class="font-bold block mb-1">Kode Token *</label><input name="code" required value="${rand}" class="w-full px-3 py-2 rounded-xl border uppercase font-bold" /></div>
+            <div><label class="font-bold block mb-1">Produk *</label><select name="appId" class="w-full px-3 py-2 rounded-xl border bg-white">${state.apps.map(a => `<option value="${esc(a.id)}">${esc(a.title)}</option>`).join('')}</select></div>
+            <div><label class="font-bold block mb-1">Maksimal Kuota Klaim</label><input type="number" name="maxUses" value="10" min="1" class="w-full px-3 py-2 rounded-xl border" /></div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-[#F15E2B] text-white font-bold text-sm">Buat Token</button>
+          </form>`);
+        document.getElementById('tok-form').onsubmit = async (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const data = { code: String(fd.get('code')).toUpperCase(), appId: fd.get('appId'), usedCount: 0, maxUses: Number(fd.get('maxUses') || 1), isActive: true, isUsed: false, lastClaimedAt: '-' };
+          if (IS_PREVIEW) state.tokens.unshift(data);
+          else { await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'tokens', data.code), data); await fetchAdminFirestore(); }
+          closeModal(); render(); showToast(`Token ${data.code} dibuat`);
+        };
+      },
+      async toggleToken(code) {
+        const t = state.tokens.find(x => x.code === code);
+        if (!t) return;
+        t.isActive = t.isActive === false;
+        if (!IS_PREVIEW) await fb.fsMod.updateDoc(fb.fsMod.doc(fb.db, 'tokens', code), { isActive: t.isActive });
+        render();
+      },
+      async deleteToken(code) {
+        if (IS_PREVIEW) state.tokens = state.tokens.filter(t => t.code !== code);
+        else { await fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, 'tokens', code)); await fetchAdminFirestore(); }
+        render(); showToast('Token dihapus');
+      },
+      async updateOrderStatus(id, status) {
+        const o = state.orders.find(x => x.id === id);
+        if (o) o.status = status;
+        if (!IS_PREVIEW) await fb.fsMod.updateDoc(fb.fsMod.doc(fb.db, 'orders', id), { status });
+        showToast(`Status pesanan ${id} -> ${status}`);
+      },
+      async deleteTesti(id) {
+        if (IS_PREVIEW) state.testimonials = state.testimonials.filter(t => t.id !== id);
+        else { await fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, 'testimonials', id)); await fetchPublicFirestore(); }
+        render(); showToast('Testimoni dihapus');
+      },
+      openUserForm() {
+        showModal('Tambah Member', `
+          <form id="usr-form" class="space-y-3 text-xs">
+            <div><label class="font-bold block mb-1">Username *</label><input name="username" required class="w-full px-3 py-2 rounded-xl border" /></div>
+            <div><label class="font-bold block mb-1">Password *</label><input type="password" name="password" required class="w-full px-3 py-2 rounded-xl border" /></div>
+            <div><label class="font-bold block mb-1">Nama Lengkap *</label><input name="fullName" required class="w-full px-3 py-2 rounded-xl border" /></div>
+            <div><label class="font-bold block mb-1">WhatsApp</label><input name="whatsapp" class="w-full px-3 py-2 rounded-xl border" /></div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-[#F15E2B] text-white font-bold text-sm">Simpan Member</button>
+          </form>`);
+        document.getElementById('usr-form').onsubmit = async (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const username = String(fd.get('username')).trim().toLowerCase();
+          const pw = String(fd.get('password'));
+          const data = { username, fullName: fd.get('fullName'), whatsapp: fd.get('whatsapp') || '', role: 'user', ownedAppIds: [], password: await hashPassword(pw), plainDemoPass: IS_PREVIEW ? pw : undefined };
+          if (IS_PREVIEW) state.users.push({ id: username, ...data });
+          else { delete data.plainDemoPass; await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'users', username), data); await fetchAdminFirestore(); }
+          closeModal(); render(); showToast('Member ditambahkan');
+        };
+      },
+      async deleteUser(username) {
+        if (IS_PREVIEW) state.users = state.users.filter(u => u.username !== username);
+        else { await fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, 'users', username)); await fetchAdminFirestore(); }
+        render(); showToast('Member dihapus');
+      },
+      exportClaimsCSV() { exportCSV('audit-klaim-token.csv', ['Waktu','Kode','Produk','Pengklaim','Kontak'], state.tokenClaims.map(c => [c.time, c.tokenCode, c.appTitle, c.claimerName, c.contact])); },
+      exportOrdersCSV() { exportCSV('pesanan-naufalnetshop.csv', ['ID','Tanggal','Pembeli','WhatsApp','Total','Status'], state.orders.map(o => [o.id, o.date, o.customerName, o.whatsapp, o.totalAmount, o.status])); }
+    };
+
+    // =========================================================================
+    // RENDER UTAMA & EVENT BINDING
+    // =========================================================================
+    function render() {
+      const root = document.getElementById('app');
+      if (state.view === 'admin' && state.currentUser?.role === 'admin') {
+        root.innerHTML = renderAdminStudio();
+      } else if (state.view === 'member' && state.currentUser?.role === 'user') {
+        root.innerHTML = renderMemberPanel();
+      } else {
+        root.innerHTML = renderPublicShell() + renderCartDrawer();
+        renderCatalogGridOnly();
+      }
+      bindDynamicEvents();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function bindDynamicEvents() {
+      const searchEl = document.getElementById('catalog-search');
+      if (searchEl) searchEl.oninput = (e) => { state.search = e.target.value; renderCatalogGridOnly(); };
+      const catEl = document.getElementById('catalog-cat-select');
+      if (catEl) catEl.onchange = (e) => { state.selectedCategory = e.target.value; render(); };
+      const sortEl = document.getElementById('catalog-sort');
+      if (sortEl) sortEl.onchange = (e) => { state.sortBy = e.target.value; renderCatalogGridOnly(); };
+
+      const reqForm = document.getElementById('custom-req-form');
+      if (reqForm) reqForm.onsubmit = async (e) => {
+        e.preventDefault();
+        const fd = new FormData(reqForm);
+        const data = { id: 'REQ-' + Date.now(), date: nowStr(), name: fd.get('name'), whatsapp: fd.get('whatsapp'), appTitle: fd.get('appTitle'), appType: fd.get('appType'), budget: fd.get('budget'), notes: fd.get('notes'), status: 'Baru' };
+        if (IS_PREVIEW) state.customRequests.unshift(data);
+        else await fb.fsMod.addDoc(fb.fsMod.collection(fb.db, 'customRequests'), data);
+        reqForm.reset();
+        showToast('Request aplikasi custom terkirim!');
+      };
+
+      const coForm = document.getElementById('checkout-form');
+      if (coForm) coForm.onsubmit = async (e) => {
+        e.preventDefault();
+        const fd = new FormData(coForm);
+        const total = state.cart.reduce((s, i) => s + Number(i.price || 0), 0);
+        const order = { id: 'ORD-' + Date.now().toString().slice(-6), date: nowStr(), customerName: fd.get('customerName'), whatsapp: fd.get('whatsapp'), items: [...state.cart], totalAmount: total, status: 'Pending' };
+        if (IS_PREVIEW) state.orders.unshift(order);
+        else await fb.fsMod.addDoc(fb.fsMod.collection(fb.db, 'orders'), order);
+        const msg = `Halo Admin ${state.settings.brandName}, saya memesan:\n${order.items.map(i => '- ' + i.title).join('\n')}\nTotal: ${formatRp(total)}\nNama: ${order.customerName}`;
+        state.cart = []; state.cartOpen = false; render();
+        showToast('Pesanan berhasil dibuat! Mengarahkan ke WhatsApp...');
+        window.open(waLink(state.settings.whatsappAdmin, msg), '_blank');
+      };
+
+      const setForm = document.getElementById('settings-form');
+      if (setForm) setForm.onsubmit = async (e) => {
+        e.preventDefault();
+        const fd = new FormData(setForm);
+        const next = {};
+        fd.forEach((v, k) => { next[k] = v; });
+        state.settings = { ...state.settings, ...next };
+        if (!IS_PREVIEW) await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'settings', 'general'), state.settings);
+        showToast('Pengaturan landing page disimpan');
+      };
+    }
+
+    // Countdown Timer Deal of the Day
+    function tickCountdown() {
+      const target = new Date(state.settings.dealDeadline || Date.now() + 86400000).getTime();
+      const diff = Math.max(0, target - Date.now());
+      const d = Math.floor(diff / 86400000);
+      const h = Math.floor((diff % 86400000) / 3600000);
+      const m = Math.floor((diff % 3600000) / 60000);
+      const s = Math.floor((diff % 60000) / 1000);
+      const pad = (n) => String(n).padStart(2, '0');
+      const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      set('cd-d', pad(d)); set('cd-h', pad(h)); set('cd-m', pad(m)); set('cd-s', pad(s));
+    }
+
+    // START APLIKASI
+    loadPreviewData();
+    render();
+    tickCountdown();
+    setInterval(tickCountdown, 1000);
+    initFirebase();
+  </script>
+</body>
+</html>
